@@ -1,0 +1,30 @@
+# Unreal generated folders (rebuilt automatically)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# Packaged builds: too big for GitHub, kept on this PC. Only the list of versions is synced.
+Builds/*
+!Builds/README.md
+
+# Python cache
+__pycache__/
