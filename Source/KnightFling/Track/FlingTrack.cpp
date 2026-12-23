@@ -7,6 +7,7 @@
 #include "Core/FlingUnits.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingTrackSettings.h"
 #include "Track/FlingObstacle.h"
 
@@ -33,6 +34,9 @@ AFlingTrack::AFlingTrack()
 	Ground->SetCollisionObjectType(ECC_WorldStatic);
 	Ground->SetCollisionResponseToAllChannels(ECR_Block);
 	Ground->SetGenerateOverlapEvents(false);
+	const float HalfSize = GetDefault<UFlingTrackSettings>()->GroundHalfSize;
+	Ground->InitBoxExtent(FVector(HalfSize, HalfSize, GroundHalfDepth));
+	Ground->SetRelativeLocation(FVector(0.f, 0.f, -GroundHalfDepth));
 
 	BestMarker = CreateDefaultSubobject<USceneComponent>(TEXT("BestMarker"));
 	BestMarker->SetupAttachment(Root);
@@ -55,7 +59,6 @@ AFlingTrack::AFlingTrack()
 void AFlingTrack::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	LayGround();
 	SetBestMarker(0.f);
 }
 
@@ -64,21 +67,22 @@ void AFlingTrack::BeginPlay()
 	Super::BeginPlay();
 	BestMarkerModel->SetModel(FlingModels::BestFlag, EFlingInk::Interactive);
 	SetBestMarker(0.f);
-	LayGround();
 }
 
-void AFlingTrack::LayGround()
+void AFlingTrack::CarryGround(const FFlingRoadPoint& Point)
 {
-	const UFlingTrackSettings* Settings = GetDefault<UFlingTrackSettings>();
-	const float Start = Settings->GroundStartMeters * FlingUnits::CmPerMeter;
-	const float End = Settings->GroundEndMeters * FlingUnits::CmPerMeter;
-	Ground->SetBoxExtent(FVector((End - Start) * 0.5f, Settings->GroundHalfWidth, GroundHalfDepth));
-	Ground->SetRelativeLocation(FVector((Start + End) * 0.5f, 0.f, -GroundHalfDepth));
+	const FRotator Rotation = Point.GetRotation();
+	const FVector Center = Point.Location - FRotationMatrix(Rotation).GetUnitAxis(EAxis::Z) * GroundHalfDepth;
+	// Teleported, so the slab never pushes the knight along.
+	Ground->SetWorldLocationAndRotation(Center, Rotation, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 FLinearColor AFlingTrack::GetSurfaceColor(const FVector& Location) const
 {
-	return GetDefault<UFlingTrackSettings>()->GetDustColorAt(Location.X / FlingUnits::CmPerMeter);
+	const FFlingRoute& Route = UFlingRoadSubsystem::Get(this)->GetRoute();
+	float AlongRoad = 0.f;
+	const AFlingRoad* Road = Route.GetRoad(Route.FindLane(Location).X, AlongRoad);
+	return GetDefault<UFlingTrackSettings>()->GetDustColorAt(Road, AlongRoad);
 }
 
 void AFlingTrack::ResetForRun()
@@ -87,6 +91,7 @@ void AFlingTrack::ResetForRun()
 	{
 		It->ResetForRun();
 	}
+	CarryGround(UFlingRoadSubsystem::Get(this)->GetRoute().GetPoint(0.f));
 }
 
 void AFlingTrack::SetBestMarker(float Meters)
@@ -95,6 +100,7 @@ void AFlingTrack::SetBestMarker(float Meters)
 	BestMarker->SetVisibility(bShow, true);
 	if (bShow)
 	{
-		BestMarker->SetRelativeLocation(FVector(Meters * FlingUnits::CmPerMeter, GetDefault<UFlingTrackSettings>()->BestFlagY, 0.f));
+		const FFlingRoadPoint Point = UFlingRoadSubsystem::Get(this)->GetRoute().GetPoint(Meters * FlingUnits::CmPerMeter);
+		BestMarker->SetWorldLocationAndRotation(Point.ToWorld(GetDefault<UFlingTrackSettings>()->BestFlagY, 0.f), FRotator(0.f, Point.GetYaw(), 0.f));
 	}
 }

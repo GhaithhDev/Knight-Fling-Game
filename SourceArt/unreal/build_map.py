@@ -6,16 +6,22 @@ stretch laid out afresh, delete its folder's actors in the Outliner, save, and r
 castle longer, raise END_METERS and add rows to SECTIONS and ZONES.
 
 Every stretch is a folder in the Outliner ("Castle/0050 m") holding Scenery, Lights, Signs and Obstacles.
+Roads that turn off the main one are laid by build_roads.py.
 """
+import os
 import random
+import sys
 
 import unreal
 
-MAP = "/Game/Maps/L_Castle"
-MESHES = "/Game/Art/Meshes"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from map_kit import MAP, Folder, actors, find_all, levels, setting, spawn  # noqa: E402
+
 STRETCH = 5000.0            # cm; the length of the scenery modules in blender/castle.py
 START_METERS = -50          # one stretch behind the catapult, so the camera never sees an edge
 END_METERS = 850
+ROAD_METERS = 1000          # length of the main road's curve: past the end of the castle
 
 # -- scenery -----------------------------------------------------------------------------------------
 # Scatter rows: model, average gap on one side (cm), nearest and farthest from the lane's middle (cm),
@@ -55,17 +61,6 @@ ZONES = [
     (550, {"CoinLine": 2.0, "CoinArc": 1.5, "Guard": 2.0, "Crate": 1.0, "Haystack": 1.5, "Spikes": 1.8, "ShieldPickup": 0.7, None: 1.0}),
 ]
 
-# Groups that are more than one obstacle standing on the ground. "id" is the obstacle's row in Project
-# Settings; "height" a range (cm); "count" a range; "gap" between them; "arc" how much higher the middle is;
-# "jitter" how far each strays sideways; "sweep" how far the line slants across the lane.
-GROUPS = {
-    "CoinLine": {"id": "Coin", "height": (70, 110), "count": (5, 8), "gap": 260, "sweep": 260},
-    "CoinArc": {"id": "Coin", "height": (200, 480), "count": (5, 7), "gap": 280, "arc": 260, "sweep": 200},
-    "Guard": {"count": (1, 2), "gap": 240, "jitter": 35},
-    "Crate": {"count": (1, 3), "gap": 150, "jitter": 45},
-    "ShieldPickup": {"height": (260, 560)},
-}
-
 ROWS_PER_STRETCH = 4        # rows of groups in one stretch
 GROUPS_PER_ROW = 2          # side by side, so there is always a choice of where to steer
 LANES = (-190, 0, 190)
@@ -75,46 +70,18 @@ FINISH_METERS = 800         # the Dragon's Tower: hitting it ends the demo
 FINISH_CLEAR_METERS = 40
 OBSTACLE_SEED = 1           # another number draws another layout
 
-actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-
-
-def setting(page, name):
-    """A value from Project Settings > Knight Fling."""
-    return unreal.get_default_object(unreal.load_class(None, f"/Script/KnightFling.Fling{page}Settings")).get_editor_property(name)
-
-
 def row_at(rows, meters, start):
     """The last row that starts at or before a distance."""
     return [row for row in rows if start(row) <= max(meters, 0)][-1]
 
 
-class Stretch:
+class Stretch(Folder):
     """One 50 m folder of the castle."""
 
     def __init__(self, meters):
+        super().__init__(f"Castle/{meters:04d} m")
         self.meters = meters
         self.x = meters * 100.0
-        self.folder = f"Castle/{meters:04d} m"
-
-    def is_empty(self):
-        return not any(str(actor.get_folder_path()).startswith(self.folder) for actor in actors.get_all_level_actors())
-
-    def place(self, kind, group, label, x, y, z=0.0, yaw=0.0, scale=1.0):
-        actor = spawn(kind, f"{self.folder}/{group}", label, unreal.Vector(x, y, z), unreal.Rotator(yaw=yaw))
-        if scale != 1.0:
-            actor.set_actor_scale3d(unreal.Vector(scale, scale, scale))
-        return actor
-
-    def model(self, name, x, y=0.0, yaw=0.0, scale=1.0, shadows=True):
-        actor = self.place(unreal.StaticMeshActor, "Scenery", name, x, y, yaw=yaw, scale=scale)
-        mesh = actor.static_mesh_component
-        mesh.set_static_mesh(unreal.load_asset(f"{MESHES}/SM_{name}"))
-        mesh.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)  # scenery never stops the knight
-        mesh.set_editor_property("cast_shadow", shadows)
-
-    def obstacle(self, row, x, y, z=0.0):
-        self.place(unreal.FlingObstacle, "Obstacles", row, x, y, z).set_editor_property("obstacle_id", row)
 
     def build(self):
         section = row_at(SECTIONS, self.meters, lambda row: row["start"])
@@ -130,7 +97,7 @@ class Stretch:
                 along = gap * 0.5
                 while along < STRETCH:
                     self.model(name, self.x + along + rng.uniform(-0.5, 0.5) * jitter * gap, side * rng.uniform(near, far),
-                               rng.uniform(-turn, turn), rng.uniform(*SCATTER_SCALE), section["shadows"])
+                               yaw=rng.uniform(-turn, turn), scale=rng.uniform(*SCATTER_SCALE), shadows=section["shadows"])
                     along += gap
         for meters, name in LANDMARKS.items():
             if self.covers(meters):
@@ -163,21 +130,9 @@ class Stretch:
                 x = self.x + STRETCH / ROWS_PER_STRETCH * (row + 0.5 + rng.uniform(-0.3, 0.3))
                 name = rng.choices(list(weights), list(weights.values()))[0]
                 if name and may_stand_at(x / 100.0):
-                    self.add_group(name, x, lane, rng)
+                    self.obstacle_group(name, x, lane, rng)
         if self.covers(FINISH_METERS):
             self.obstacle("DragonTower", FINISH_METERS * 100.0, 0.0)
-
-    def add_group(self, name, x, lane, rng):
-        group = GROUPS.get(name, {})
-        count = rng.randint(*group.get("count", (1, 1)))
-        height = rng.uniform(*group.get("height", (0, 0)))
-        sweep = group.get("sweep", 0) * rng.choice((-1, 1))
-        jitter = group.get("jitter", 0)
-        for index in range(count):
-            t = index / (count - 1) if count > 1 else 0.5
-            y = lane + sweep * (t - 0.5) + rng.uniform(-jitter, jitter)
-            z = height + group.get("arc", 0) * (1 - (2 * t - 1) ** 2)
-            self.obstacle(group.get("id", name), x + (index - (count - 1) * 0.5) * group.get("gap", 0), max(-LANE_EDGE, min(LANE_EDGE, y)), z)
 
 
 def may_stand_at(meters):
@@ -186,18 +141,11 @@ def may_stand_at(meters):
     return all(abs(meters - landmark) >= LANDMARK_CLEAR_METERS for landmark in LANDMARKS)
 
 
-def spawn(kind, folder, label, location, rotation=unreal.Rotator()):
-    actor = actors.spawn_actor_from_class(kind, location, rotation)
-    actor.set_folder_path(folder)
-    actor.set_actor_label(label)
-    return actor
-
-
 def place_run_actors():
     """The actors the game is played with: one of each, where the first run starts."""
     placed = {}
     for kind in (unreal.FlingEnvironment, unreal.FlingTrack, unreal.FlingCatapult, unreal.FlingKnight, unreal.FlingCameraRig, unreal.FlingSoundscape):
-        found = [actor for actor in actors.get_all_level_actors() if isinstance(actor, kind)]
+        found = find_all(kind)
         name = kind.__name__.replace("Fling", "")
         placed[name] = found[0] if found else spawn(kind, "Game", name, unreal.Vector())
         if not found:
@@ -211,12 +159,26 @@ def place_run_actors():
                 placed[name].set_actor_location_and_rotation(camera, unreal.MathLibrary.find_look_at_rotation(camera, look), False, False)
 
 
+def place_main_road():
+    """The curve the game flies along: straight, and not drawn, since the castle's modules have the road in them."""
+    if any(road.get_editor_property("start") is None for road in find_all(unreal.FlingRoad)):
+        return
+    road = spawn(unreal.FlingRoad, "Game", "Main road", unreal.Vector())
+    road.set_editor_property("road_id", "Main")
+    road.set_editor_property("display_name", unreal.Text("The castle road"))
+    road.set_editor_property("draw_road", False)
+    curve = road.get_component_by_class(unreal.SplineComponent)
+    curve.set_spline_points([unreal.Vector(), unreal.Vector(ROAD_METERS * 100.0, 0, 0)], unreal.SplineCoordinateSpace.LOCAL)
+    unreal.log("MAP placed the main road")
+
+
 def main():
     if unreal.EditorAssetLibrary.does_asset_exist(MAP):
         levels.load_level(MAP)
     else:
         levels.new_level(MAP)
     place_run_actors()
+    place_main_road()
     for meters in range(START_METERS, END_METERS, int(STRETCH / 100)):
         stretch = Stretch(meters)
         if stretch.is_empty():
@@ -228,5 +190,4 @@ def main():
     unreal.log(f"MAP saved with {len(actors.get_all_level_actors())} actors")
 
 
-LANE_EDGE = setting("Knight", "LaneHalfWidth")
 main()

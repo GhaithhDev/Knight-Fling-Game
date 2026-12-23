@@ -34,6 +34,12 @@ Filling empty stretches of the map (stretches with anything in them are left alo
 & "D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\KnightFling.uproject" -run=pythonscript -script="$PWD/SourceArt/unreal/build_map.py" -EnablePlugins="PythonScriptPlugin,EditorScriptingUtilities" -AllowCommandletRendering -unattended -nosplash
 ```
 
+Laying side roads that aren't in the map yet (roads already there are left alone):
+
+```powershell
+& "D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\KnightFling.uproject" -run=pythonscript -script="$PWD/SourceArt/unreal/build_roads.py" -EnablePlugins="PythonScriptPlugin,EditorScriptingUtilities" -AllowCommandletRendering -unattended -nosplash
+```
+
 ## Files
 
 | File | What it holds |
@@ -41,6 +47,7 @@ Filling empty stretches of the map (stretches with anything in them are left alo
 | `blender/palette.py` | Every colour, from the art guide |
 | `blender/kit.py` | Shape helpers (boxes, lathes, lofts, slabs, arches) and the FBX export |
 | `blender/castle.py` | 50 m scenery modules, gates and towers, backdrops |
+| `blender/roads.py` | Side roads: road and wall pieces, the fork, signs, trees, the watchtower court, the treasure |
 | `blender/props.py` | Catapult, obstacles, loose props, effects |
 | `blender/characters.py`, `poses.py` | The knight's parts, the guard, and poses for previews |
 | `blender/textures.py` | Painted pattern sheets and the sky's clouds |
@@ -48,6 +55,8 @@ Filling empty stretches of the map (stretches with anything in them are left alo
 | `audio/synth.py`, `audio/build_audio.py` | The building blocks of sound, and every sound and the music |
 | `unreal/import_art.py` | Imports meshes and textures, builds the materials |
 | `unreal/build_map.py` | Lays out stretches of the castle that are still empty |
+| `unreal/build_roads.py` | Lays out junctions and side roads that aren't in the map yet |
+| `unreal/map_kit.py` | What both layout scripts share: placing actors, folders, obstacle groups |
 | `unreal/import_audio.py` | Imports the sounds and marks the loops |
 
 ## Conventions

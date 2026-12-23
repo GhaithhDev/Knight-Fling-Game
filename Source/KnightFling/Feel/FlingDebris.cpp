@@ -4,6 +4,7 @@
 #include "Art/FlingModelComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingFeelSettings.h"
 
 int32 AFlingDebris::LiveCount = 0;
@@ -54,6 +55,9 @@ void AFlingDebris::SpawnBurst(UWorld* World, FName StyleName, const FVector& Loc
 	UMaterialInterface* Tinted = Tint.Equals(FLinearColor::White) ? nullptr : World->GetSubsystem<UFlingArtSubsystem>()->GetTintedMaterial(Tint);
 	const FVector Bias = Direction.GetSafeNormal() * Style->UpBias;
 
+	// Pieces favour the sides of the road, clear of the camera's view down the middle.
+	const FVector Across = FRotationMatrix(UFlingRoadSubsystem::Get(World)->GetFacing(Location)).GetUnitAxis(EAxis::Y);
+
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
@@ -67,7 +71,7 @@ void AFlingDebris::SpawnBurst(UWorld* World, FName StyleName, const FVector& Loc
 		const float Size = Style->Size * (1.f + FMath::FRandRange(-Style->SizeJitter, Style->SizeJitter));
 		const float Speed = Style->Speed * FMath::Sqrt(Scale) * (1.f + FMath::FRandRange(-Style->SpeedJitter, Style->SpeedJitter));
 		FVector Heading = FMath::VRand() + Bias;
-		Heading.Y += FMath::Sign(Heading.Y) * Style->SideBias;
+		Heading += Across * FMath::Sign(FVector::DotProduct(Heading, Across)) * Style->SideBias;
 		Heading.Normalize();
 
 		Piece->Model->SetModel(Style->Model, EFlingInk::Scenery);

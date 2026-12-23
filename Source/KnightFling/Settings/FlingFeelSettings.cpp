@@ -80,6 +80,9 @@ UFlingFeelSettings::UFlingFeelSettings()
 	Presets.Add(TEXT("NewBest"), Preset(0.f, 0.f, 0.f));
 	Presets.Add(TEXT("CannotAfford"), Preset(0.f, 0.f, 0.f));
 	Presets.Add(TEXT("ButtonPress"), Preset(0.f, 0.f, 0.f));
+	Presets.Add(TEXT("JunctionFound"), Preset(0.f, 0.1f, 7.f, 0.45f, 0.35f));
+	Presets.Add(TEXT("RoadPicked"), Preset(0.f, 0.f, 0.f));
+	Presets.Add(TEXT("Treasure"), Preset(0.1f, 0.6f, 10.f, 0.3f, 0.8f));
 	AddSounds();
 
 	Presets[TEXT("Smash")].Pulse = TEXT("SmashFlash");
@@ -93,6 +96,7 @@ UFlingFeelSettings::UFlingFeelSettings()
 	Bursts.Add(TEXT("Planks"), Burst(TEXT("Splinter"), 12, 1000.f, 0.6f, 1.2f, 95.f, 1.3f));
 	Bursts.Add(TEXT("Wood"), Burst(TEXT("Splinter"), 9, 700.f, 0.7f, 0.6f, 34.f, 1.f));
 	Bursts.Add(TEXT("Sparkle"), Burst(TEXT("Spark"), 7, 520.f, 0.7f, 0.6f, 26.f, 0.45f));
+	Bursts.Add(TEXT("Coins"), Burst(TEXT("Coin"), 22, 1000.f, 1.4f, 0.6f, 70.f, 1.6f));
 	Bursts.Add(TEXT("Straw"), Burst(TEXT("Straw"), 18, 750.f, 0.85f, 0.7f, 44.f, 1.f));
 
 	Pulses.Add(TEXT("DustRing"), Pulse(TEXT("DustRing"), FVector(0.5f, 0.5f, 1.4f), FVector(3.4f, 3.4f, 0.f), 0.45f));
@@ -135,6 +139,9 @@ void UFlingFeelSettings::AddSounds()
 	Give(TEXT("NewBest"), TEXT("S_Fanfare"), 0.7f, 0.f);
 	Give(TEXT("DemoEnd"), TEXT("S_Victory"), 1.f, 0.f);
 	Give(TEXT("UpgradeBought"), TEXT("S_Upgrade"), 0.8f, 0.f).StreakSemitones = 1.f;
+	Give(TEXT("JunctionFound"), TEXT("S_Fanfare"), 0.7f, 0.f);
+	Give(TEXT("RoadPicked"), TEXT("S_Upgrade"), 0.8f, 0.f);
+	Give(TEXT("Treasure"), TEXT("S_Victory"), 0.9f, 0.f);
 	Give(TEXT("CannotAfford"), TEXT("S_Deny"), 0.6f, 0.f);
 	Give(TEXT("ButtonPress"), TEXT("S_Press"), 0.6f, 0.03f);
 	Give(TEXT("AimTick"), TEXT("S_Ratchet"), 0.25f, 0.04f);

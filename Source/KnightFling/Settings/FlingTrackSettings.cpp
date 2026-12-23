@@ -1,5 +1,8 @@
 #include "Settings/FlingTrackSettings.h"
 
+#include "Core/FlingUnits.h"
+#include "Road/FlingJunction.h"
+#include "Road/FlingRoad.h"
 #include "Settings/FlingColor.h"
 
 namespace
@@ -21,19 +24,26 @@ namespace
 		return Result;
 	}
 
-	/** The last row that starts at or before a distance; rows are in order of StartMeters. */
+	/** The last row that starts at or before a distance along a road, in cm. A road with no row that early
+	 *  uses what the road it turned off had at the junction. */
 	template <typename T>
-	int32 FindRowAt(const TArray<T>& Rows, float Meters)
+	int32 FindRowAt(const TArray<T>& Rows, const AFlingRoad* Road, float AlongRoad)
 	{
-		int32 Found = 0;
+		const bool bSideRoad = Road && Road->GetStart();
+		const FName RoadId = bSideRoad ? Road->GetRoadId() : NAME_None;
+		int32 Found = INDEX_NONE;
 		for (int32 Index = 0; Index < Rows.Num(); ++Index)
 		{
-			if (Rows[Index].StartMeters <= Meters)
+			if (Rows[Index].Road == RoadId && (Found == INDEX_NONE || Rows[Index].StartMeters <= AlongRoad / FlingUnits::CmPerMeter))
 			{
 				Found = Index;
 			}
 		}
-		return Found;
+		if (Found == INDEX_NONE && bSideRoad)
+		{
+			return FindRowAt(Rows, Road->GetStart()->GetRoad(), Road->GetStart()->GetDistance());
+		}
+		return FMath::Max(Found, 0);
 	}
 }
 
@@ -45,7 +55,9 @@ UFlingTrackSettings::UFlingTrackSettings()
 		MakeZone(TEXT("The Courtyard"), 0.f, TEXT("Courtyard")),
 		MakeZone(TEXT("The Barracks"), 250.f, TEXT("Barracks")),
 		MakeZone(TEXT("Dragon Road"), 550.f, TEXT("DragonRoad")),
+		MakeZone(TEXT("Watchtower Hill"), 0.f, TEXT("Courtyard")),
 	};
+	Zones.Last().Road = TEXT("WatchtowerHill");
 
 	Dust = {
 		MakeDust(0.f, TEXT("#E2D3A8")),
@@ -55,9 +67,9 @@ UFlingTrackSettings::UFlingTrackSettings()
 	};
 }
 
-int32 UFlingTrackSettings::GetZoneIndexAt(float Meters) const
+int32 UFlingTrackSettings::GetZoneIndexAt(const AFlingRoad* Road, float AlongRoad) const
 {
-	return FindRowAt(Zones, Meters);
+	return FindRowAt(Zones, Road, AlongRoad);
 }
 
 const FTrackZone& UFlingTrackSettings::GetZone(int32 Index) const
@@ -66,8 +78,8 @@ const FTrackZone& UFlingTrackSettings::GetZone(int32 Index) const
 	return Zones.IsValidIndex(Index) ? Zones[Index] : Empty;
 }
 
-FLinearColor UFlingTrackSettings::GetDustColorAt(float Meters) const
+FLinearColor UFlingTrackSettings::GetDustColorAt(const AFlingRoad* Road, float AlongRoad) const
 {
-	const int32 Index = FindRowAt(Dust, Meters);
+	const int32 Index = FindRowAt(Dust, Road, AlongRoad);
 	return Dust.IsValidIndex(Index) ? Dust[Index].Color : FLinearColor::White;
 }

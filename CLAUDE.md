@@ -16,15 +16,16 @@ The game mode decides, actors and widgets present. Everything tunable is in a se
 | Folder | What it holds |
 |---|---|
 | `Core/` | `FlingGameMode` (runs the phases, finds the run's actors in the map, records the run), `FlingGameState` (everything the UI shows + events), `FlingPlayerController` (input routing, screens, fade, dev commands), `FlingInputBuilder` (Enhanced Input built from settings), `FlingCombo` (hits in a row and the gold multiplier), `FlingOptionsSubsystem` (music and sounds on or off, in their own save), `FlingTypes` |
-| `Settings/` | One `UDeveloperSettings` per system, all under **Project Settings > Knight Fling**: Launch, Knight, Rig (knight joints and poses), Obstacles, Track, Progress, Combo, Feel, Audio, Camera, UI, Controls, Visuals. Defaults in constructors, edits saved to `Config/DefaultGame.ini` |
+| `Settings/` | One `UDeveloperSettings` per system, all under **Project Settings > Knight Fling**: Launch, Knight, Rig (knight joints and poses), Obstacles, Track, Progress, Combo, Feel, Audio, Camera, UI, Controls, Visuals, Roads. Defaults in constructors, edits saved to `Config/DefaultGame.ini` |
 | `Launch/` | `FlingCatapult` (aim, wind-up, arm swing, fires `OnArmReleased`), `LaunchMeter` |
 | `Knight/` | `FlingKnight`: physics ball flying along +X, steered left and right inside the lane, dash, slam, smashing, flight ceiling, ground impacts, squash. `FlingLandingMarker`: the ring on the ground where he will come down. `FlingKnightRig`: the modelled knight, one mesh per body part on a small joint tree, blending between the poses in Rig settings |
 | `Track/` | `FlingTrack` (solid ground, dust colours, best flag, puts obstacles back for a new run), `FlingObstacle` (placed in the map, everything else from its obstacle row), `FlingDistanceSign` (its number follows where it stands), `FlingEnvironment` (sun, painted sky, backdrops, post-process, blends between zone moods, also in the editor viewport), `FlingSurface` (dust colour interface) |
-| `Progress/` | `FlingProgressSubsystem` (coins, upgrades, stats, payouts, save) and `FlingSaveGame` |
+| `Road/` | `FlingRoad` (a road drawn as a curve in the map, dressed with road and wall pieces), `FlingJunction` (where a side road leaves; puts up its sign and barriers), `FlingRoute` (the way this run goes: turns lane coordinates into world ones and back), `FlingRoadSubsystem` (finds the roads and builds the route from the picks), `FlingTurn` |
+| `Progress/` | `FlingProgressSubsystem` (coins, upgrades, stats, payouts, found junctions and road picks, save) and `FlingSaveGame` |
 | `Feel/` | `FlingFeelSubsystem` (named presets: hit-stop, slow-mo, shake, FOV kick, sound, bursts, pulses), `FlingDebris` (physics bursts), `FlingPulse` (a drawn shape that grows and goes: dust ring, sword stroke), `FlingSpring`, `FlingEasing` |
 | `Audio/` | `FlingSoundscape`: music (a tune, plus drums while flying) and the wind. One-off sounds belong to feel presets |
 | `Camera/` | `FlingCameraRig`: the only camera; third person, behind the target looking down the lane. Three shots: catapult, flight chase, workshop. `FlingSpeedLinesComponent`: streaks past the camera at speed |
-| `UI/` | `FlingHUDWidget`, `FlingAbilityWidget`, `FlingComboWidget`, `FlingPowerMeterWidget`, `FlingResultsWidget`, `FlingShopWidget`, `FlingPauseWidget`, `FlingUpgradeRowWidget`, `FlingUIStyle` (house look), `WidgetTweener` (pops, exits, punches) |
+| `UI/` | `FlingHUDWidget`, `FlingAbilityWidget`, `FlingComboWidget`, `FlingPowerMeterWidget`, `FlingResultsWidget`, `FlingShopWidget`, `FlingPauseWidget`, `FlingUpgradeRowWidget`, `FlingRoadPickerWidget` (the workshop's Roads page), `FlingRoadArrowsWidget` (its drawn arrows), `FlingInkPaint` (inked shapes), `FlingUIStyle` (house look), `WidgetTweener` (pops, exits, punches) |
 | `Art/` | `FlingModelComponent` draws a model by name, `FlingArtSubsystem` finds and caches meshes and materials, `FlingModelNames` lists the names code uses, `FlingInk` the outline kinds |
 
 World axes: +X is forward (distance), +Y is right, +Z is up. The camera is behind the action looking
@@ -43,6 +44,17 @@ signs and every obstacle are actors in it. It opens with the editor and looks th
 - The layout is the same every run; hit obstacles return for the next one. Keep the catapult at X = 0.
 - `SourceArt/unreal/build_map.py` made the first draft. It only fills stretches that are empty, so it never
   undoes hand edits; use it to lay out new ones.
+
+## Roads
+
+- Flight code works in **lane space**: X is distance along the route, Y is across, Z is height over the road.
+  `FFlingRoute` turns that into world space, so on a bend only the presentation turns. Never assume world +X is
+  forward for something that can be on a side road; ask the route (`UFlingRoadSubsystem::GetRoute` / `GetFacing`).
+- A side road unlocks when the knight first reaches its junction. It is picked in the workshop and followed from
+  the next fling on. The first pick is free, switching to a side road later costs gold (Roads > Switch Cost), and
+  the main road is always free.
+- A side road ends in an obstacle whose row has an `EndReason` (the Treasure). The main road runs to the end.
+- `SourceArt/unreal/build_roads.py` lays a road that isn't in the map yet; after that it is edited by hand.
 
 ## What makes a flight fun
 
@@ -75,7 +87,10 @@ overwrites it.
 - **Model:** write a function in `SourceArt/blender/`, list it in `build_art.py`, build, import, then use
   its name (without `SM_`) in a settings row or add it to `FlingModelNames.h`.
 - **Zone:** add a row to Track > Zones (name, start distance, mood), and one to Track > Dust if its ground differs.
-  Lay it out in the map, by hand or with `build_map.py` (raise `END_METERS`, add its rows). Raise Ground End Meters too.
+  Lay it out in the map, by hand or with `build_map.py` (raise `END_METERS`, add its rows). A zone on a side road also names its `Road`.
+- **Side road:** in the map, a `Fling Junction` on the main road and a `Fling Road` that starts at it, with its own
+  Road Id, name and turn. Give it a zone row with that Road, and a Treasure at its end. Drag the curve's points to
+  shape it, keeping bends wide. `build_roads.py` can lay a first draft: add a plan like Watchtower Hill's.
 - **Scenery:** place it in the map. Leave the flight ceiling clear over the lane.
 - **Mood:** sky, light, haze and tint of a zone are a row in Visuals > Moods; zones name theirs.
 - **Pose:** add a row to Rig > Poses and a name in `FlingPoses`.

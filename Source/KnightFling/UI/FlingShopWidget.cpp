@@ -10,10 +10,13 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Core/FlingGameState.h"
+#include "Engine/World.h"
 #include "Feel/FlingFeelSubsystem.h"
 #include "Progress/FlingProgressSubsystem.h"
 #include "Settings/FlingProgressSettings.h"
 #include "Settings/FlingUISettings.h"
+#include "UI/FlingRoadPickerWidget.h"
 #include "UI/FlingUIStyle.h"
 #include "UI/FlingUpgradeRowWidget.h"
 
@@ -22,6 +25,19 @@ namespace
 	/** Width of the sheet and its gap to the right edge of the screen, in pixels at 1080p. */
 	constexpr float SheetWidth = 900.f;
 	constexpr float SheetMargin = 60.f;
+
+	const FMargin TabPadding(26.f, 7.f);
+
+	/** The page being shown keeps the button colour; the other is only an outline on the paper. */
+	void ShowTab(UButton* Tab, bool bCurrent)
+	{
+		const UFlingUISettings* S = GetDefault<UFlingUISettings>();
+		if (!Tab)
+		{
+			return;
+		}
+		FlingUIStyle::SetButtonColor(*Tab, bCurrent ? S->InkColor : S->DisabledButtonColor, TabPadding);
+	}
 
 	/** The table's column names, lined up with the rows below. */
 	UHorizontalBox* MakeTableHeader(UWidgetTree& Tree)
@@ -54,7 +70,16 @@ void UFlingShopWidget::NativeOnInitialized()
 	{
 		FlingButton->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleFlingClicked);
 	}
+	if (UpgradesTab)
+	{
+		UpgradesTab->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleUpgradesTab);
+	}
+	if (RoadsTab)
+	{
+		RoadsTab->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleRoadsTab);
+	}
 	CreateRows();
+	CreateRoadPicker();
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -79,23 +104,37 @@ void UFlingShopWidget::BuildDefaultLayout()
 	// Title on the left, the balance always in view on the right.
 	UHorizontalBox* Heading = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	Column->AddChildToVerticalBox(Heading);
-	UTextBlock* Title = FlingUIStyle::MakeText(Tree, EFlingText::Heading, S->ShopTitle, S->HugeFontSize, S->InkColor);
-	Title->SetJustification(ETextJustify::Left);
-	Heading->AddChildToHorizontalBox(Title)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TitleText = FlingUIStyle::MakeText(Tree, EFlingText::Heading, S->ShopTitle, S->HugeFontSize, S->InkColor);
+	TitleText->SetJustification(ETextJustify::Left);
+	Heading->AddChildToHorizontalBox(TitleText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UHorizontalBoxSlot* GoldSlot = Heading->AddChildToHorizontalBox(FlingUIStyle::MakeText(Tree, EFlingText::Body, S->GoldLabel, S->MediumFontSize, S->MutedTextColor));
 	GoldSlot->SetVerticalAlignment(VAlign_Center);
 	GoldSlot->SetPadding(FMargin(0.f, 0.f, 16.f, 0.f));
 	WalletText = FlingUIStyle::MakeText(Tree, EFlingText::Body, FText::AsNumber(0), S->LargeFontSize, S->GoldColor);
 	Heading->AddChildToHorizontalBox(WalletText)->SetVerticalAlignment(VAlign_Center);
 
+	UHorizontalBox* TabRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Column->AddChildToVerticalBox(TabRow)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	Tabs = TabRow;
+	UpgradesTab = FlingUIStyle::MakeButton(Tree, S->UpgradesTabLabel, S->SmallFontSize);
+	RoadsTab = FlingUIStyle::MakeButton(Tree, S->RoadsTabLabel, S->SmallFontSize);
+	TabRow->AddChildToHorizontalBox(UpgradesTab)->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+	TabRow->AddChildToHorizontalBox(RoadsTab);
+
+	UVerticalBox* Upgrades = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Column->AddChildToVerticalBox(Upgrades);
+	UpgradesPage = Upgrades;
+	RoadsPage = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Column->AddChildToVerticalBox(RoadsPage);
+
 	UBorder* Table = FlingUIStyle::MakePanel(Tree, S->InkColor, FMargin(0.f, 10.f));
-	Column->AddChildToVerticalBox(Table)->SetPadding(FMargin(0.f, 12.f));
+	Upgrades->AddChildToVerticalBox(Table)->SetPadding(FMargin(0.f, 12.f));
 	RowList = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Table->SetContent(RowList);
 	RowList->AddChildToVerticalBox(MakeTableHeader(Tree))->SetPadding(FMargin(26.f, 6.f));
 
 	DetailText = FlingUIStyle::MakeText(Tree, EFlingText::Body, FText::GetEmpty(), S->SmallFontSize, S->MutedTextColor);
-	Column->AddChildToVerticalBox(DetailText)->SetHorizontalAlignment(HAlign_Center);
+	Upgrades->AddChildToVerticalBox(DetailText)->SetHorizontalAlignment(HAlign_Center);
 
 	FlingButton = FlingUIStyle::MakeButton(Tree, S->FlingLabel, S->LargeFontSize);
 	UVerticalBoxSlot* ButtonSlot = Column->AddChildToVerticalBox(FlingButton);
@@ -129,6 +168,70 @@ void UFlingShopWidget::CreateRows()
 	}
 }
 
+void UFlingShopWidget::CreateRoadPicker()
+{
+	UClass* PickerClass = GetDefault<UFlingUISettings>()->RoadPickerWidgetClass.LoadSynchronous();
+	RoadPicker = CreateWidget<UFlingRoadPickerWidget>(this, PickerClass ? PickerClass : UFlingRoadPickerWidget::StaticClass());
+	if (RoadsPage && RoadPicker)
+	{
+		RoadsPage->AddChildToVerticalBox(RoadPicker);
+	}
+}
+
+void UFlingShopWidget::OpenFirstPage()
+{
+	const UFlingProgressSubsystem* Progress = UFlingProgressSubsystem::Get(this);
+	const AFlingGameState* State = GetWorld()->GetGameState<AFlingGameState>();
+	const bool bHasRoads = Progress && Progress->HasUnlockedJunction();
+	if (Tabs)
+	{
+		Tabs->SetVisibility(bHasRoads ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	const TArray<FName> Found = State ? State->GetRunStats().FoundJunctions : TArray<FName>();
+	if (bHasRoads && RoadPicker)
+	{
+		RoadPicker->Open(Found.IsEmpty() ? NAME_None : Found.Last());
+	}
+	ShowPage(bHasRoads && State && (!Found.IsEmpty() || State->GetLastReward().Reason == ERunEndReason::ReachedRoadEnd));
+}
+
+void UFlingShopWidget::ShowPage(bool bRoads)
+{
+	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
+	if (UpgradesPage)
+	{
+		UpgradesPage->SetVisibility(bRoads ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (RoadsPage)
+	{
+		RoadsPage->SetVisibility(bRoads ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (TitleText)
+	{
+		TitleText->SetText(bRoads ? S->RoadsTitle : S->ShopTitle);
+	}
+	ShowTab(UpgradesTab, !bRoads);
+	ShowTab(RoadsTab, bRoads);
+}
+
+void UFlingShopWidget::HandleUpgradesTab()
+{
+	ShowPage(false);
+	if (UFlingFeelSubsystem* Feel = UFlingFeelSubsystem::Get(this))
+	{
+		Feel->Play(GetDefault<UFlingUISettings>()->ButtonFeelPreset, FVector::ZeroVector);
+	}
+}
+
+void UFlingShopWidget::HandleRoadsTab()
+{
+	ShowPage(true);
+	if (UFlingFeelSubsystem* Feel = UFlingFeelSubsystem::Get(this))
+	{
+		Feel->Play(GetDefault<UFlingUISettings>()->ButtonFeelPreset, FVector::ZeroVector);
+	}
+}
+
 void UFlingShopWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -151,6 +254,7 @@ void UFlingShopWidget::Open()
 {
 	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	OpenFirstPage();
 	Refresh();
 
 	Tweener.Pop(Panel, S->PopSeconds, 0.f, 0.f, ESlateVisibility::SelfHitTestInvisible);
@@ -201,6 +305,10 @@ void UFlingShopWidget::Refresh()
 		Row->Refresh(Progress->GetUpgradeLevel(Id), Progress->GetUpgradeCost(Id), Progress->CanAfford(Id));
 	}
 	ShowDetail(DetailUpgrade);
+	if (RoadPicker)
+	{
+		RoadPicker->Refresh();
+	}
 }
 
 void UFlingShopWidget::ShowDetail(FName UpgradeId)

@@ -8,6 +8,8 @@
 
 #include "FlingTrackSettings.generated.h"
 
+class AFlingRoad;
+
 /** A stretch of the game the player knows by name: its rules and its mood. */
 USTRUCT(BlueprintType)
 struct FTrackZone
@@ -18,7 +20,12 @@ struct FTrackZone
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
 	FText DisplayName;
 
-	/** Distance from the catapult where the zone begins, in metres. */
+	/** The road the zone is on, by its Road Id. None = the main road. A side road with no zones of its own keeps
+	 *  the zone it turned off from. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
+	FName Road;
+
+	/** Distance from the road's start where the zone begins, in metres. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
 	float StartMeters = 0.f;
 
@@ -33,7 +40,11 @@ struct FTrackDust
 {
 	GENERATED_BODY()
 
-	/** Distance where this ground begins, in metres. */
+	/** The road this ground is on, by its Road Id. None = the main road. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dust")
+	FName Road;
+
+	/** Distance from the road's start where this ground begins, in metres. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dust")
 	float StartMeters = 0.f;
 
@@ -49,25 +60,17 @@ class KNIGHTFLING_API UFlingTrackSettings : public UFlingSettingsBase
 public:
 	UFlingTrackSettings();
 
-	/** Index of the zone at a distance (the last zone that starts at or before it). */
-	int32 GetZoneIndexAt(float Meters) const;
+	/** Index of the zone at a distance along a road, in cm (the last zone that starts at or before it). */
+	int32 GetZoneIndexAt(const AFlingRoad* Road, float AlongRoad) const;
 
 	const FTrackZone& GetZone(int32 Index) const;
 
-	/** Colour of the dust a landing at this distance kicks up. */
-	FLinearColor GetDustColorAt(float Meters) const;
+	/** Colour of the dust a landing at a distance along a road, in cm, kicks up. */
+	FLinearColor GetDustColorAt(const AFlingRoad* Road, float AlongRoad) const;
 
-	/** Half the width of the solid ground, in cm. */
+	/** Half the size of the solid ground kept under the knight, in cm. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ground")
-	float GroundHalfWidth = 5000.f;
-
-	/** Where the solid ground begins and ends, in metres from the catapult. It reaches past both ends of the
-	 *  castle, so nothing falls off. Stretch it when the map grows. */
-	UPROPERTY(Config, EditAnywhere, Category = "Ground")
-	float GroundStartMeters = -200.f;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Ground")
-	float GroundEndMeters = 1000.f;
+	float GroundHalfSize = 12000.f;
 
 	/** Where the best-distance flag stands, in cm from the middle of the lane (positive = right). */
 	UPROPERTY(Config, EditAnywhere, Category = "Signs")
@@ -80,11 +83,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Signs")
 	FLinearColor SignTextColor;
 
-	/** In order of StartMeters. The first zone must start at 0. */
+	/** In order of StartMeters on each road. The main road's first zone must start at 0. */
 	UPROPERTY(Config, EditAnywhere, Category = "Zones", meta = (TitleProperty = "DisplayName"))
 	TArray<FTrackZone> Zones;
 
-	/** In order of StartMeters. The first row must start at 0. */
+	/** In order of StartMeters on each road. The main road's first row must start at 0. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ground")
 	TArray<FTrackDust> Dust;
 };

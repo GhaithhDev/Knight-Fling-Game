@@ -224,7 +224,7 @@ def add_wind(mat, pick):
 
 
 def build_toon(collection):
-    mat = material("M_Toon", two_sided=True, used_with_instanced_static_meshes=True)
+    mat = material("M_Toon", two_sided=True, used_with_instanced_static_meshes=True, used_with_spline_meshes=True)
     base, paint, pick = surface_color(mat)
     highlight = custom(mat, STEEL_HIGHLIGHT, {
         "Base": (base, ""), "SteelMask": (paint, "A"), "ToKey": (zone(mat, collection, "ToKeyWS", -800, 400), ""),
@@ -238,7 +238,7 @@ def build_toon(collection):
 
 
 def build_glow():
-    mat = material("M_Glow", two_sided=True, used_with_instanced_static_meshes=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    mat = material("M_Glow", two_sided=True, used_with_instanced_static_meshes=True, used_with_spline_meshes=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     base, _, pick = surface_color(mat)
     graph.connect_material_property(base, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     add_wind(mat, pick)

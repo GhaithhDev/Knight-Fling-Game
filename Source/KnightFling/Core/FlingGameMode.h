@@ -79,8 +79,10 @@ private:
 	void BeginCharging();
 	void ReleaseCharge();
 	void UpdateFlight(float DeltaSeconds);
-	float GetDistanceMeters(const FVector& Location) const;
+	/** Lays the route the player picked and returns the Id of the road it ends on (None = the main road). */
+	FName BuildRoute();
 	void CheckBestPassed(float DistanceMeters);
+	void CheckJunctions(float Distance);
 	void ShowCombo();
 	void AddToCombo(const FVector& Location);
 	void EndRun(ERunEndReason Reason);

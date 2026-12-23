@@ -8,6 +8,8 @@
 
 #include "FlingLandingMarker.generated.h"
 
+class FFlingRoute;
+
 UCLASS()
 class KNIGHTFLING_API UFlingLandingMarker : public UFlingModelComponent
 {
@@ -16,8 +18,8 @@ class KNIGHTFLING_API UFlingLandingMarker : public UFlingModelComponent
 public:
 	UFlingLandingMarker();
 
-	/** Moves the ring to the landing spot of a body at Location moving at Velocity, or hides it. */
-	void Predict(bool bAirborne, const FVector& Location, const FVector& Velocity);
+	/** Moves the ring to the landing spot of a body at a lane position moving at a lane velocity, or hides it. */
+	void Predict(bool bAirborne, const FFlingRoute& Route, const FVector& Position, const FVector& Velocity);
 
 protected:
 	virtual void BeginPlay() override;

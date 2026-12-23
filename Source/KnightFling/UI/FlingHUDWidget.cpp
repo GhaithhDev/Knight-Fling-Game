@@ -123,6 +123,7 @@ void UFlingHUDWidget::NativeConstruct()
 		State->OnComboChanged.AddDynamic(this, &UFlingHUDWidget::HandleComboChanged);
 		State->OnSmash.AddDynamic(this, &UFlingHUDWidget::HandleSmash);
 		State->OnBestPassed.AddDynamic(this, &UFlingHUDWidget::HandleBestPassed);
+		State->OnJunctionFound.AddDynamic(this, &UFlingHUDWidget::HandleJunctionFound);
 		HandleChargesChanged(State->GetCharges(), State->GetMaxCharges());
 		HandlePhaseChanged(State->GetPhase(), EFlingPhase::None);
 	}
@@ -140,6 +141,7 @@ void UFlingHUDWidget::NativeDestruct()
 		State->OnComboChanged.RemoveAll(this);
 		State->OnSmash.RemoveAll(this);
 		State->OnBestPassed.RemoveAll(this);
+		State->OnJunctionFound.RemoveAll(this);
 	}
 	Super::NativeDestruct();
 }
@@ -198,7 +200,7 @@ void UFlingHUDWidget::HandlePhaseChanged(EFlingPhase NewPhase, EFlingPhase OldPh
 		if (BestText)
 		{
 			const UFlingProgressSubsystem* Progress = UFlingProgressSubsystem::Get(this);
-			const int32 Best = Progress ? FMath::FloorToInt(Progress->GetBestDistance()) : 0;
+			const int32 Best = Progress ? FMath::FloorToInt(Progress->GetBestDistance(GetFlingState()->GetRunStats().RoadId)) : 0;
 			BestText->SetText(Best > 0 ? FText::Format(NSLOCTEXT("Fling", "Best", "Best {0}"), MetersText(Best)) : FText::GetEmpty());
 		}
 		ShowPrompt(S->AimPrompt);
@@ -276,6 +278,12 @@ void UFlingHUDWidget::HandleBestPassed()
 {
 	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
 	ShowMoment(S->NewBestLabel, S->AccentColor, 0.f);
+}
+
+void UFlingHUDWidget::HandleJunctionFound(FName JunctionId)
+{
+	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
+	ShowMoment(S->JunctionFoundLabel, S->GoldColor, 0.f);
 }
 
 void UFlingHUDWidget::HandleComboChanged(int32 Count, int32 Multiplier)

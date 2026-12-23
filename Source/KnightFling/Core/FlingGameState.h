@@ -19,6 +19,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFlingChargesChanged, int32, Char
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFlingComboChanged, int32, Count, int32, Multiplier);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFlingSmash, FVector, WorldLocation);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFlingBestPassed);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFlingJunctionFound, FName, JunctionId);
 
 UCLASS()
 class KNIGHTFLING_API AFlingGameState : public AGameStateBase
@@ -39,7 +40,8 @@ public:
 
 	// Written by the game mode only.
 	void SetPhase(EFlingPhase NewPhase);
-	void ResetRun(int32 InMaxCharges);
+	void ResetRun(int32 InMaxCharges, FName RoadId);
+	void ReportJunctionFound(FName JunctionId);
 	void SetMeterValue(float Value) { MeterValue = Value; }
 	void SetFlightProgress(float DistanceMeters, float HeightMeters);
 	void EnterZone(int32 NewZoneIndex);
@@ -76,6 +78,10 @@ public:
 	/** Once per run, as the knight flies past the best distance so far. */
 	UPROPERTY(BlueprintAssignable, Category = "Run")
 	FOnFlingBestPassed OnBestPassed;
+
+	/** The knight flew past a junction nobody had reached before. */
+	UPROPERTY(BlueprintAssignable, Category = "Run")
+	FOnFlingJunctionFound OnJunctionFound;
 
 private:
 	EFlingPhase Phase = EFlingPhase::None;

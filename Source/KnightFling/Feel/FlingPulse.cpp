@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "Feel/FlingEasing.h"
 #include "KnightFling.h"
+#include "Road/FlingRoadSubsystem.h"
 
 AFlingPulse::AFlingPulse()
 {
@@ -31,7 +32,7 @@ void AFlingPulse::Spawn(UWorld* World, FName StyleName, const FVector& Location,
 	}
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AFlingPulse* Pulse = World->SpawnActor<AFlingPulse>(AFlingPulse::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	AFlingPulse* Pulse = World->SpawnActor<AFlingPulse>(AFlingPulse::StaticClass(), Location, UFlingRoadSubsystem::Get(World)->GetFacing(Location), Params);
 	if (!Pulse)
 	{
 		return;

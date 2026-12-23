@@ -168,6 +168,27 @@ namespace
 		Def.BurstStyle = TEXT("Splinters");
 		return Def;
 	}
+
+	// The end of a side road. Reaching it from any height counts, so its hit area fills the whole courtyard gate.
+	FObstacleDefinition MakeTreasureObstacle()
+	{
+		FObstacleDefinition Def;
+		Def.Id = TEXT("Treasure");
+		Def.Model = TEXT("TreasureChest");
+		Def.TriggerRadius = 900.f;
+		Def.TriggerOffset = FVector(450.f, 0.f, 500.f);
+		Def.Reaction = EObstacleReaction::Squash;
+		Def.Impact.ForwardSpeedScale = 0.f;
+		Def.Impact.VerticalSpeedScale = 0.f;
+		Def.Impact.bEndsRun = true;
+		Def.Impact.EndReason = ERunEndReason::ReachedRoadEnd;
+		Def.Impact.StopInFrontCm = 420.f;
+		Def.Impact.KnightSquash = 0.4f;
+		Def.FeelPreset = TEXT("Treasure");
+		Def.BurstStyle = TEXT("Coins");
+		Def.BurstOffset = FVector(-60.f, 0.f, 200.f);
+		return Def;
+	}
 }
 
 UFlingObstacleSettings::UFlingObstacleSettings()
@@ -182,6 +203,7 @@ UFlingObstacleSettings::UFlingObstacleSettings()
 		MakeShieldPickup(),
 		MakeMudObstacle(),
 		MakeDragonTowerObstacle(),
+		MakeTreasureObstacle(),
 	};
 }
 

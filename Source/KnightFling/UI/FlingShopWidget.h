@@ -1,6 +1,7 @@
 // The workshop between runs. The catapult stays in view on the left; on the right, the player's gold, a
 // dark table with a row per upgrade, a line about the row being pointed at, and a breathing Fling! button
-// (or the primary key) to start the next run. Prices and purchases go through the progress subsystem; the
+// (or the primary key) to start the next run. Once a junction has been reached, a second page picks the road
+// to take (UFlingRoadPickerWidget); the workshop opens on it when the last run gave a reason to choose. Prices and purchases go through the progress subsystem; the
 // shop only shows them and forwards clicks. Reads Project Settings > Knight Fling > UI.
 #pragma once
 
@@ -11,6 +12,7 @@
 #include "FlingShopWidget.generated.h"
 
 class UButton;
+class UFlingRoadPickerWidget;
 class UFlingUpgradeRowWidget;
 class UTextBlock;
 class UVerticalBox;
@@ -39,7 +41,27 @@ protected:
 	TObjectPtr<UWidget> Panel;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TitleText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> WalletText;
+
+	/** Holds the two page buttons; hidden until there is a road to choose. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> Tabs;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> UpgradesTab;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> RoadsTab;
+
+	/** The first page, and what the second is added to. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> UpgradesPage;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UVerticalBox> RoadsPage;
 
 	/** Rows are added here, one per upgrade. */
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -55,6 +77,10 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void CreateRows();
+	void CreateRoadPicker();
+	/** Opens on the page the last run gave a reason to look at. */
+	void OpenFirstPage();
+	void ShowPage(bool bRoads);
 	void Refresh();
 	void ShowDetail(FName UpgradeId);
 
@@ -70,8 +96,17 @@ private:
 	UFUNCTION()
 	void HandleFlingClicked();
 
+	UFUNCTION()
+	void HandleUpgradesTab();
+
+	UFUNCTION()
+	void HandleRoadsTab();
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UFlingUpgradeRowWidget>> Rows;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFlingRoadPickerWidget> RoadPicker;
 
 	FName DetailUpgrade;
 

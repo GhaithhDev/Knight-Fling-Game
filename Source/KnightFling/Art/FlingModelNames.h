@@ -14,4 +14,8 @@ namespace FlingModels
 	inline const FName BestFlag = TEXT("BestFlag");
 	inline const FName SpeedLine = TEXT("SpeedLine");
 	inline const FName LandingRing = TEXT("LandingRing");
+	inline const FName SignLeft = TEXT("SignLeft");
+	inline const FName SignForward = TEXT("SignForward");
+	inline const FName SignRight = TEXT("SignRight");
+	inline const FName RoadBarrier = TEXT("RoadBarrier");
 }

@@ -12,6 +12,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Road/FlingJunction.h"
+#include "Road/FlingRoad.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingTrackSettings.h"
 #include "Settings/FlingVisualSettings.h"
 
@@ -20,7 +23,7 @@ namespace
 	/** Radius of the engine's basic sphere, in cm. */
 	constexpr float UnitSphereRadius = 50.f;
 
-	FZoneMood Mix(const FZoneMood& From, const FZoneMood& To, float Alpha)
+	FZoneMood Blend(const FZoneMood& From, const FZoneMood& To, float Alpha)
 	{
 		FZoneMood Result;
 		Result.ZoneTint = FMath::Lerp(From.ZoneTint, To.ZoneTint, Alpha);
@@ -99,7 +102,7 @@ void AFlingEnvironment::SetUp()
 	SetUpSky();
 	SetUpBackdrops();
 	SetUpInk();
-	ApplyMood(0.f);
+	ApplyMood(nullptr, 0.f);
 }
 
 void AFlingEnvironment::SetUpSun()
@@ -196,15 +199,27 @@ void AFlingEnvironment::FollowEditorView(UWorld* World, ELevelTick TickType, flo
 
 void AFlingEnvironment::FollowView()
 {
-	float ViewX = 0.f;
-	if (FindViewX(ViewX))
+	FVector View;
+	if (FindView(View))
 	{
-		SetActorLocation(FVector(ViewX, 0.f, 0.f));
-		ApplyMood(ViewX / FlingUnits::CmPerMeter);
+		SetActorLocation(FVector(View.X, View.Y, 0.f));
+		float AlongRoad = 0.f;
+		const AFlingRoad* Road = FindRoad(View, AlongRoad);
+		ApplyMood(Road, AlongRoad);
 	}
 }
 
-bool AFlingEnvironment::FindViewX(float& OutX) const
+const AFlingRoad* AFlingEnvironment::FindRoad(const FVector& View, float& OutAlongRoad) const
+{
+	const UFlingRoadSubsystem* Roads = UFlingRoadSubsystem::Get(this);
+	if (!GetWorld()->IsGameWorld())
+	{
+		return Roads->FindNearestRoad(View, OutAlongRoad);
+	}
+	return Roads->GetRoute().GetRoad(Roads->GetRoute().FindLane(View).X, OutAlongRoad);
+}
+
+bool AFlingEnvironment::FindView(FVector& OutLocation) const
 {
 	const UWorld* World = GetWorld();
 	if (!World->IsGameWorld())
@@ -213,7 +228,7 @@ bool AFlingEnvironment::FindViewX(float& OutX) const
 		{
 			return false;
 		}
-		OutX = World->ViewLocationsRenderedLastFrame[0].X;
+		OutLocation = World->ViewLocationsRenderedLastFrame[0];
 		return true;
 	}
 	const APlayerController* Player = World->GetFirstPlayerController();
@@ -221,42 +236,57 @@ bool AFlingEnvironment::FindViewX(float& OutX) const
 	{
 		return false;
 	}
-	OutX = Player->PlayerCameraManager->GetCameraLocation().X;
+	OutLocation = Player->PlayerCameraManager->GetCameraLocation();
 	return true;
 }
 
-void AFlingEnvironment::ApplyMood(float Meters)
+AFlingEnvironment::FMix AFlingEnvironment::MixMoods(const AFlingRoad* Road, float AlongRoad) const
 {
 	const UFlingVisualSettings* Settings = GetDefault<UFlingVisualSettings>();
-	const TArray<FTrackZone>& Zones = GetDefault<UFlingTrackSettings>()->Zones;
-	if (Zones.IsEmpty())
+	const bool bSideRoad = Road && Road->GetStart();
+	const FName RoadId = bSideRoad ? Road->GetRoadId() : NAME_None;
+
+	FMix Mix;
+	bool bStarted = false;
+	if (bSideRoad)
+	{
+		Mix = MixMoods(Road->GetStart()->GetRoad(), Road->GetStart()->GetDistance());
+		bStarted = true;
+	}
+	// Walk the road's zones in order, blending each in around its start line.
+	for (const FTrackZone& Zone : GetDefault<UFlingTrackSettings>()->Zones)
+	{
+		if (Zone.Road != RoadId)
+		{
+			continue;
+		}
+		const FZoneMood& Next = Settings->GetMood(Zone.Mood);
+		const float Half = Settings->MoodBlendMeters * 0.5f;
+		const float Alpha = bStarted ? FMath::SmoothStep(Zone.StartMeters - Half, Zone.StartMeters + Half, AlongRoad / FlingUnits::CmPerMeter) : 1.f;
+		Mix.Mood = Blend(Mix.Mood, Next, Alpha);
+		for (TPair<FName, float>& Backdrop : Mix.Backdrops)
+		{
+			Backdrop.Value *= 1.f - Alpha;
+		}
+		Mix.Backdrops.FindOrAdd(Next.Backdrop) += Alpha;
+		bStarted = true;
+	}
+	return Mix;
+}
+
+void AFlingEnvironment::ApplyMood(const AFlingRoad* Road, float AlongRoad)
+{
+	const FMix Mix = MixMoods(Road, AlongRoad);
+	if (Mix.Backdrops.IsEmpty())
 	{
 		return;
 	}
-
-	// Walk the zones in order, blending each in around its start line.
-	FZoneMood Mood = Settings->GetMood(Zones[0].Mood);
-	TMap<FName, float> BackdropWeights;
-	BackdropWeights.Add(Mood.Backdrop, 1.f);
-	for (int32 Index = 1; Index < Zones.Num(); ++Index)
-	{
-		const FZoneMood& Next = Settings->GetMood(Zones[Index].Mood);
-		const float Half = Settings->MoodBlendMeters * 0.5f;
-		const float Alpha = FMath::SmoothStep(Zones[Index].StartMeters - Half, Zones[Index].StartMeters + Half, Meters);
-		Mood = Mix(Mood, Next, Alpha);
-		for (TPair<FName, float>& Weight : BackdropWeights)
-		{
-			Weight.Value *= 1.f - Alpha;
-		}
-		BackdropWeights.FindOrAdd(Next.Backdrop) += Alpha;
-	}
-
-	WriteColors(Mood);
+	WriteColors(Mix.Mood);
 	for (const TPair<FName, TObjectPtr<UFlingModelComponent>>& Pair : Backdrops)
 	{
-		const float Weight = BackdropWeights.FindRef(Pair.Key);
+		const float Weight = Mix.Backdrops.FindRef(Pair.Key);
 		Pair.Value->SetVisibility(Weight > 0.f);
-		Pair.Value->SetRelativeLocation(FVector(0.f, 0.f, -(1.f - Weight) * Settings->BackdropSink));
+		Pair.Value->SetRelativeLocation(FVector(0.f, 0.f, -(1.f - Weight) * GetDefault<UFlingVisualSettings>()->BackdropSink));
 	}
 }
 

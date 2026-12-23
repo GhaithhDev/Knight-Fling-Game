@@ -7,14 +7,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Settings/FlingVisualSettings.h"
 
 #include "FlingEnvironment.generated.h"
 
+class AFlingRoad;
 class UDirectionalLightComponent;
 class UFlingModelComponent;
 class UPostProcessComponent;
 class UStaticMeshComponent;
-struct FZoneMood;
 
 UCLASS()
 class KNIGHTFLING_API AFlingEnvironment : public AActor
@@ -48,14 +49,25 @@ private:
 	void SetUpBackdrops();
 	void SetUpInk();
 
-	/** The camera's X, in the game or in the editor's viewport. False when nothing is looking. */
-	bool FindViewX(float& OutX) const;
+	/** Where the camera is, in the game or in the editor's viewport. False when nothing is looking. */
+	bool FindView(FVector& OutLocation) const;
+
+	/** The road the camera is over and how far along it, in cm: on the run's route in the game, the nearest in the editor. */
+	const AFlingRoad* FindRoad(const FVector& View, float& OutAlongRoad) const;
 
 	/** Moves with the camera, so the horizon never comes closer, and shows the mood there. */
 	void FollowView();
 
-	/** Mixes the moods around Meters and applies the result. */
-	void ApplyMood(float Meters);
+	/** A mood on its way into the next, and how much of each backdrop shows (0 to 1). */
+	struct FMix
+	{
+		FZoneMood Mood;
+		TMap<FName, float> Backdrops;
+	};
+
+	/** Mixes the moods around a distance along a road, in cm. A side road starts in the mood of its junction. */
+	FMix MixMoods(const AFlingRoad* Road, float AlongRoad) const;
+	void ApplyMood(const AFlingRoad* Road, float AlongRoad);
 	void WriteColors(const FZoneMood& Mood);
 
 	UPROPERTY(VisibleAnywhere, Category = "Environment")

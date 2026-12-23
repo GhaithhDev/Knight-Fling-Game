@@ -69,6 +69,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Steering")
 	float BankTurnDegrees = 14.f;
 
+	/** A bend in the road that swings him round this fast makes him lean as much as a full steer, in degrees per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Steering", meta = (ClampMin = "1"))
+	float FullBendDegreesPerSecond = 45.f;
+
 	/** Below this speed on the ground the knight counts as stopping, in cm/s. */
 	UPROPERTY(Config, EditAnywhere, Category = "Stopping")
 	float StopSpeed = 160.f;

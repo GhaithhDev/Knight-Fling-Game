@@ -4,6 +4,7 @@
 #include "Art/FlingModelNames.h"
 #include "Components/TextRenderComponent.h"
 #include "Core/FlingUnits.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingTrackSettings.h"
 
 namespace
@@ -43,7 +44,11 @@ void AFlingDistanceSign::BeginPlay()
 void AFlingDistanceSign::ShowDistance()
 {
 	const UFlingTrackSettings* Settings = GetDefault<UFlingTrackSettings>();
-	const int32 Meters = FMath::RoundToInt(GetActorLocation().X / FlingUnits::CmPerMeter);
+	float AlongRoad = GetActorLocation().X;
+	const UFlingRoadSubsystem* Roads = UFlingRoadSubsystem::Get(this);
+	const AFlingRoad* Road = Roads ? Roads->FindNearestRoad(GetActorLocation(), AlongRoad) : nullptr;
+	const float Distance = Roads ? Roads->GetDistanceFromCatapult(Road, AlongRoad) : AlongRoad;
+	const int32 Meters = FMath::RoundToInt(Distance / FlingUnits::CmPerMeter);
 	Model->SetModel(FlingModels::DistanceSign, EFlingInk::Interactive);
 	Text->SetWorldSize(Settings->SignTextSize);
 	Text->SetTextRenderColor(Settings->SignTextColor.ToFColor(true));

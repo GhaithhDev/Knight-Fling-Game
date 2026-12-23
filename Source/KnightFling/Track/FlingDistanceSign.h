@@ -1,4 +1,4 @@
-// A roadside sign showing how far from the catapult it stands. Drag it along the lane in the level and its
+// A roadside sign showing how far along the road from the catapult it stands. Drag it along any road in the level and its
 // number follows. Reads Project Settings > Knight Fling > Track.
 #pragma once
 

@@ -11,8 +11,12 @@
 #include "KnightFling.h"
 #include "Launch/FlingCatapult.h"
 #include "Progress/FlingProgressSubsystem.h"
+#include "Road/FlingJunction.h"
+#include "Road/FlingRoad.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingLaunchSettings.h"
 #include "Settings/FlingProgressSettings.h"
+#include "Settings/FlingRoadSettings.h"
 #include "Settings/FlingTrackSettings.h"
 #include "Settings/FlingUISettings.h"
 #include "TimerManager.h"
@@ -100,18 +104,27 @@ void AFlingGameMode::StartNewRun()
 	const int32 MaxCharges = FMath::RoundToInt(Progress->GetStat(EFlingStat::AbilityCharges));
 
 	AFlingGameState* State = GetFlingState();
-	State->ResetRun(MaxCharges);
+	const FName RoadId = BuildRoute();
+	State->ResetRun(MaxCharges, RoadId);
 	Combo = FFlingCombo();
-	BestToPassMeters = Progress->GetBestDistance();
+	BestToPassMeters = Progress->GetBestDistance(RoadId);
 
 	Track->ResetForRun();
-	Track->SetBestMarker(Progress->GetBestDistance());
+	Track->SetBestMarker(BestToPassMeters);
 	Catapult->ResetForAim();
 	Knight->AttachToCup(Catapult->GetCup());
 	CameraRig->FrameCatapult(Catapult);
 	ViewThroughCameraRig();
 
 	State->SetPhase(EFlingPhase::Aiming);
+}
+
+FName AFlingGameMode::BuildRoute()
+{
+	UFlingRoadSubsystem* Roads = UFlingRoadSubsystem::Get(this);
+	Roads->BuildRoute(UFlingProgressSubsystem::Get(this)->GetRoadPicks());
+	const AFlingRoad* Last = Roads->GetRoute().GetLastRoad();
+	return Last && !Last->IsMainRoad() ? Last->GetRoadId() : NAME_None;
 }
 
 void AFlingGameMode::HandlePrimaryInput()
@@ -234,11 +247,15 @@ void AFlingGameMode::Tick(float DeltaSeconds)
 void AFlingGameMode::UpdateFlight(float DeltaSeconds)
 {
 	AFlingGameState* State = GetFlingState();
-	const FVector Location = Knight->GetActorLocation();
-	const float DistanceMeters = GetDistanceMeters(Location);
+	const FVector Position = Knight->GetLanePosition();
+	const float DistanceMeters = FMath::Max(Position.X, 0.f) / FlingUnits::CmPerMeter;
+	float AlongRoad = 0.f;
+	const AFlingRoad* Road = UFlingRoadSubsystem::Get(this)->GetRoute().GetRoad(Position.X, AlongRoad);
 
-	State->SetFlightProgress(DistanceMeters, Location.Z / FlingUnits::CmPerMeter);
-	State->EnterZone(GetDefault<UFlingTrackSettings>()->GetZoneIndexAt(DistanceMeters));
+	Track->CarryGround(Knight->GetRoadPoint());
+	State->SetFlightProgress(DistanceMeters, Position.Z / FlingUnits::CmPerMeter);
+	State->EnterZone(GetDefault<UFlingTrackSettings>()->GetZoneIndexAt(Road, AlongRoad));
+	CheckJunctions(Position.X);
 	CheckBestPassed(DistanceMeters);
 	Combo.Tick(DeltaSeconds);
 	ShowCombo();
@@ -249,9 +266,26 @@ void AFlingGameMode::UpdateFlight(float DeltaSeconds)
 	}
 }
 
-float AFlingGameMode::GetDistanceMeters(const FVector& Location) const
+void AFlingGameMode::CheckJunctions(float Distance)
 {
-	return FMath::Max(0.f, (Location.X - Catapult->GetActorLocation().X) / FlingUnits::CmPerMeter);
+	AFlingGameState* State = GetFlingState();
+	for (const FFlingRouteJunction& Passed : UFlingRoadSubsystem::Get(this)->GetRoute().GetJunctions())
+	{
+		if (Distance < Passed.Distance || !Passed.Junction.IsValid())
+		{
+			continue;
+		}
+		const FName Id = Passed.Junction->GetJunctionId();
+		if (UFlingProgressSubsystem::Get(this)->IsJunctionUnlocked(Id) || State->GetRunStats().FoundJunctions.Contains(Id))
+		{
+			continue;
+		}
+		State->ReportJunctionFound(Id);
+		if (UFlingFeelSubsystem* Feel = UFlingFeelSubsystem::Get(this))
+		{
+			Feel->Play(GetDefault<UFlingRoadSettings>()->JunctionFoundFeelPreset, Knight->GetActorLocation());
+		}
+	}
 }
 
 void AFlingGameMode::CheckBestPassed(float DistanceMeters)
@@ -313,8 +347,8 @@ void AFlingGameMode::HandleObstacleHit(AFlingObstacle* Obstacle, bool bSmash)
 	if (Impact.bEndsRun)
 	{
 		// The finish line: the run counts as reaching it exactly.
-		State->SetFlightProgress(GetDistanceMeters(Location), 0.f);
-		EndRun(ERunEndReason::ReachedDemoEnd);
+		State->SetFlightProgress(UFlingRoadSubsystem::Get(this)->GetRoute().FindLane(Location).X / FlingUnits::CmPerMeter, 0.f);
+		EndRun(Impact.EndReason);
 	}
 }
 

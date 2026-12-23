@@ -5,6 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Progress/FlingSaveGame.h"
 #include "Settings/FlingProgressSettings.h"
+#include "Settings/FlingRoadSettings.h"
 
 namespace
 {
@@ -45,9 +46,9 @@ int32 UFlingProgressSubsystem::GetCoins() const
 	return SaveData->Coins;
 }
 
-float UFlingProgressSubsystem::GetBestDistance() const
+float UFlingProgressSubsystem::GetBestDistance(FName RoadId) const
 {
-	return SaveData->BestDistanceMeters;
+	return RoadId.IsNone() ? SaveData->BestDistanceMeters : SaveData->SideRoadBests.FindRef(RoadId);
 }
 
 int32 UFlingProgressSubsystem::GetRunsCompleted() const
@@ -90,6 +91,45 @@ bool UFlingProgressSubsystem::TryBuyUpgrade(FName UpgradeId)
 	return true;
 }
 
+bool UFlingProgressSubsystem::IsJunctionUnlocked(FName JunctionId) const
+{
+	return SaveData->UnlockedJunctions.Contains(JunctionId);
+}
+
+bool UFlingProgressSubsystem::HasUnlockedJunction() const
+{
+	return !SaveData->UnlockedJunctions.IsEmpty();
+}
+
+const TMap<FName, FName>& UFlingProgressSubsystem::GetRoadPicks() const
+{
+	return SaveData->RoadPicks;
+}
+
+FName UFlingProgressSubsystem::GetPickedRoad(FName JunctionId) const
+{
+	return SaveData->RoadPicks.FindRef(JunctionId);
+}
+
+int32 UFlingProgressSubsystem::GetPickCost(FName JunctionId, FName RoadId) const
+{
+	const bool bFree = RoadId.IsNone() || RoadId == GetPickedRoad(JunctionId) || !SaveData->RoadPicks.Contains(JunctionId);
+	return bFree ? 0 : GetDefault<UFlingRoadSettings>()->SwitchCost;
+}
+
+bool UFlingProgressSubsystem::TryPickRoad(FName JunctionId, FName RoadId)
+{
+	const int32 Cost = GetPickCost(JunctionId, RoadId);
+	if (!IsJunctionUnlocked(JunctionId) || RoadId == GetPickedRoad(JunctionId) || SaveData->Coins < Cost)
+	{
+		return false;
+	}
+	SaveData->Coins -= Cost;
+	SaveData->RoadPicks.Add(JunctionId, RoadId);
+	CommitChange();
+	return true;
+}
+
 float UFlingProgressSubsystem::GetStat(EFlingStat Stat) const
 {
 	const UFlingProgressSettings* Settings = GetDefault<UFlingProgressSettings>();
@@ -112,16 +152,36 @@ FFlingRunReward UFlingProgressSubsystem::CompleteRun(const FFlingRunStats& Stats
 	Reward.Reason = Reason;
 	Reward.DistanceCoins = FMath::FloorToInt(Stats.DistanceMeters * Settings->CoinsPerMeter);
 	Reward.PickupCoins = FMath::RoundToInt(Stats.CoinsCollected * GetStat(EFlingStat::CoinMultiplier));
-	Reward.BonusCoins = Reason == ERunEndReason::ReachedDemoEnd ? Settings->DemoEndBonusCoins : 0;
+	Reward.BonusCoins = GetEndBonus(Stats.RoadId, Reason);
 	Reward.TotalCoins = Reward.DistanceCoins + Reward.PickupCoins + Reward.BonusCoins;
-	Reward.bNewBest = Stats.DistanceMeters > SaveData->BestDistanceMeters;
+	Reward.bNewBest = Stats.DistanceMeters > GetBestDistance(Stats.RoadId);
 
 	SaveData->Coins += Reward.TotalCoins;
 	SaveData->RunsCompleted += 1;
-	SaveData->BestDistanceMeters = FMath::Max(SaveData->BestDistanceMeters, Stats.DistanceMeters);
+	float& Best = Stats.RoadId.IsNone() ? SaveData->BestDistanceMeters : SaveData->SideRoadBests.FindOrAdd(Stats.RoadId);
+	Best = FMath::Max(Best, Stats.DistanceMeters);
+	SaveData->UnlockedJunctions.Append(Stats.FoundJunctions);
+	if (Reason == ERunEndReason::ReachedRoadEnd)
+	{
+		SaveData->FoundTreasures.Add(Stats.RoadId);
+	}
 	SaveData->bReachedDemoEnd |= Reason == ERunEndReason::ReachedDemoEnd;
 	CommitChange();
 	return Reward;
+}
+
+int32 UFlingProgressSubsystem::GetEndBonus(FName RoadId, ERunEndReason Reason) const
+{
+	const UFlingRoadSettings* Roads = GetDefault<UFlingRoadSettings>();
+	switch (Reason)
+	{
+	case ERunEndReason::ReachedDemoEnd:
+		return GetDefault<UFlingProgressSettings>()->DemoEndBonusCoins;
+	case ERunEndReason::ReachedRoadEnd:
+		return SaveData->FoundTreasures.Contains(RoadId) ? Roads->RepeatTreasureCoins : Roads->FirstTreasureCoins;
+	default:
+		return 0;
+	}
 }
 
 void UFlingProgressSubsystem::ResetProgress()

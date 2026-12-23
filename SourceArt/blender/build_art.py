@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import castle      # noqa: E402
 import characters  # noqa: E402
 import props       # noqa: E402
+import roads       # noqa: E402
 import textures    # noqa: E402
 from kit import export  # noqa: E402
 
@@ -28,7 +29,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if not wanted:
         textures.build(EXPORT)
-    for model in characters.build() + props.build() + castle.build():
+    for model in characters.build() + props.build() + castle.build() + roads.build():
         if wanted and model.name not in wanted:
             continue
         obj = model.to_object()

@@ -97,16 +97,19 @@ void UFlingResultsWidget::ShowResults(const FFlingRunStats& Stats, const FFlingR
 {
 	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
 	const bool bDemoEnd = Reward.Reason == ERunEndReason::ReachedDemoEnd;
+	const bool bRoadEnd = Reward.Reason == ERunEndReason::ReachedRoadEnd;
+	const FText& Subtitle = bDemoEnd ? S->DemoEndSubtitle : bRoadEnd ? S->RoadEndSubtitle
+		: Stats.FoundJunctions.IsEmpty() ? FText::GetEmpty() : S->JunctionFoundSubtitle;
 
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	if (TitleText)
 	{
-		TitleText->SetText(bDemoEnd ? S->DemoEndTitle : S->ResultsTitle);
+		TitleText->SetText(bDemoEnd ? S->DemoEndTitle : bRoadEnd ? S->RoadEndTitle : S->ResultsTitle);
 	}
 	if (SubtitleText)
 	{
-		SubtitleText->SetText(bDemoEnd ? S->DemoEndSubtitle : FText::GetEmpty());
-		SubtitleText->SetVisibility(bDemoEnd ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		SubtitleText->SetText(Subtitle);
+		SubtitleText->SetVisibility(Subtitle.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
 	CountUps.Reset();
@@ -128,7 +131,7 @@ void UFlingResultsWidget::ShowResults(const FFlingRunStats& Stats, const FFlingR
 	AddRow(NSLOCTEXT("Fling", "RowDistanceBonus", "For the distance"), Reward.DistanceCoins, Plus, false);
 	if (Reward.BonusCoins > 0)
 	{
-		AddRow(NSLOCTEXT("Fling", "RowDemoBonus", "For reaching the tower"), Reward.BonusCoins, Plus, false);
+		AddRow(bRoadEnd ? NSLOCTEXT("Fling", "RowTreasure", "From the treasure") : NSLOCTEXT("Fling", "RowDemoBonus", "For reaching the tower"), Reward.BonusCoins, Plus, false);
 	}
 	AddRow(NSLOCTEXT("Fling", "RowBonks", "Guards and crates bonked"), Stats.Bonks, Plain, false);
 	AddRow(NSLOCTEXT("Fling", "RowCombo", "Best combo"), Stats.BestCombo, Plain, false);

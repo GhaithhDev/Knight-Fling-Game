@@ -12,6 +12,7 @@
 class UFlingHUDWidget;
 class UFlingPauseWidget;
 class UFlingResultsWidget;
+class UFlingRoadPickerWidget;
 class UFlingShopWidget;
 class UFlingUpgradeRowWidget;
 
@@ -38,6 +39,9 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Classes")
 	TSoftClassPtr<UFlingUpgradeRowWidget> UpgradeRowWidgetClass;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Classes")
+	TSoftClassPtr<UFlingRoadPickerWidget> RoadPickerWidgetClass;
 
 	/** Font for titles, distance and big moments: a storybook serif. Empty uses the engine's Roboto. */
 	UPROPERTY(Config, EditAnywhere, Category = "Look", meta = (AllowedClasses = "/Script/Engine.Font"))
@@ -100,6 +104,13 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
 	FLinearColor DisabledButtonColor;
+
+	/** The road picker: an open way that isn't chosen, and the knight's helmet. */
+	UPROPERTY(Config, EditAnywhere, Category = "Look")
+	FLinearColor RoadArrowColor;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Look")
+	FLinearColor SteelColor;
 
 	/** How much the game behind the results is darkened with ink (0 to 1). */
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
@@ -253,6 +264,20 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Text")
 	FText NewBestLabel;
 
+	/** Results after reaching the treasure where a side road ends. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadEndTitle;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadEndSubtitle;
+
+	/** Shown in flight, and under the results' title, when a junction is reached for the first time. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText JunctionFoundLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText JunctionFoundSubtitle;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Text")
 	FText ContinueLabel;
 
@@ -264,6 +289,48 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Text")
 	FText MaxLabel;
+
+	/** The workshop's two pages, and the title of the second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText UpgradesTabLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadsTabLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadsTitle;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText LeftLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText ForwardLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RightLabel;
+
+	/** {0} is the price of a way. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadCostFormat;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText FreeLabel;
+
+	/** The line under the arrows. {0} is the road's name: chosen but not confirmed, then the one he takes now. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadChosenFormat;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadTakenFormat;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText RoadClosedText;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText ConfirmRoadLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText NextJunctionLabel;
 
 	/** The pause screen. {0} in the two switches is the word for on or off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Text")

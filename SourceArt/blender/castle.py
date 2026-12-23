@@ -31,13 +31,15 @@ def _roll(x, y, seed):
     return min(away, 4.5) * (70 + 60 * wave) if away > 0 else 0.0
 
 
-def _ground(m, inner, near_color, far_color, detail, seed=0):
-    """Rolling ground on both sides of the lane from 'inner' outward, flat where it meets the lane."""
+def _ground(m, inner, near_color, far_color, detail, seed=0, left=lambda x: 1.0):
+    """Rolling ground on both sides of the lane from 'inner' outward, flat where it meets the lane. left(x) scales
+    the hills on the left, to level them where a side road crosses."""
     rows = [inner, 900, 1500, 2100, 2900, 3900, 5200, 7000, 9500]
     rows = [r for r in rows if r >= inner]
     columns = 20
     for sign in (-1, 1):
-        points = [(LENGTH * i / columns, sign * y, _roll(LENGTH * i / columns, sign * y, seed)) for y in rows for i in range(columns + 1)]
+        lift = left if sign < 0 else lambda x: 1.0
+        points = [(x, sign * y, _roll(x, sign * y, seed) * lift(x)) for y in rows for x in (LENGTH * i / columns for i in range(columns + 1))]
         faces, colors = [], []
         for r in range(len(rows) - 1):
             for i in range(columns):
@@ -72,16 +74,24 @@ def _road(m, color, detail="flagstone"):
     m.box((LENGTH / 2, 0, -10), (LENGTH, ROAD_HALF * 2, 20), color, detail=detail)
 
 
-def _parapet(m, color, merlon=200, gap=200, height=78, top=62):
-    """A low battlemented wall along both edges of the road."""
-    def side():
-        m.box((LENGTH / 2, ROAD_HALF + 40, height / 2 - 60), (LENGTH, 90, height + 120), color, detail="blocks")
+def _parapet(m, color, merlon=200, gap=200, height=78, top=62, left_gap=None):
+    """A low battlemented wall along both edges of the road. left_gap (start, end) leaves the left one open."""
+    def side(opening=None):
+        start, end = opening or (LENGTH, LENGTH)
+        for a, b in ((0, start), (end, LENGTH)):
+            if b > a:
+                m.box(((a + b) / 2, ROAD_HALF + 40, height / 2 - 60), (b - a, 90, height + 120), color, detail="blocks")
         x = (merlon + gap) / 2
         while x < LENGTH:
+            if start - merlon / 2 < x < end + merlon / 2:
+                x += merlon + gap
+                continue
             m.box((x, ROAD_HALF + 40, height + top / 2), (merlon, 96, top), color, bevel=8, detail="wash")
             m.box((x, ROAD_HALF + 40, height + top + 4), (merlon + 14, 110, 14), shade(color, 1.07), bevel=5)
             x += merlon + gap
-    m.both_sides(side)
+    side()
+    with m.mirrored():
+        side(left_gap)
 
 
 def causeway():
@@ -387,11 +397,11 @@ def _wing(m):
 
 # -- backdrops ---------------------------------------------------------------------------------------------
 
-def _ridge(m, distance, base, heights, colors, spread=115, depth=0.0):
+def _ridge(m, distance, base, heights, colors, spread=115, facing=0):
     """A silhouette of peaks curving round the horizon, unlit and painted in up to three tones."""
     count = len(heights)
     def at(k, z, push=0.0):
-        a = math.radians(-spread + 2 * spread * k / (count - 1))
+        a = math.radians(facing - spread + 2 * spread * k / (count - 1))
         return (math.cos(a) * (distance + push), math.sin(a) * (distance + push), z)
     for k in range(count - 1):
         h0, h1 = heights[k], heights[k + 1]
@@ -422,9 +432,22 @@ def _mountain(m, angle, distance, width, height, color, dark, cap):
               [(7, 6, 5, 4, 3, 2, 1, 0)], cap, slot="Glow")
 
 
+def _hills_behind(m):
+    """The part of the horizon only a side road ever turns to: the same hills, carried on round the back."""
+    rng = random.Random(77)
+    for angle in range(122, 239, 15):
+        _mountain(m, angle + rng.uniform(-5, 5), 120000, rng.uniform(17000, 26000), rng.uniform(9000, 15000), C.MOUNTAIN, C.MOUNTAIN_SHADE, C.SNOW)
+    rolling = lambda low, high, waves: [low + (high - low) * (0.5 + 0.35 * math.sin(k * waves) + 0.15 * math.sin(k * waves * 2.7)) for k in range(50)]
+    for distance, heights, colors in ((100000, rolling(3000, 7200, 0.33), [(0.72, 0.75, 0.70)] * 2), (80000, rolling(1800, 5200, 0.27), [(0.69, 0.71, 0.55)] * 2),
+                                      (62000, rolling(900, 3300, 0.36), [C.HILL] * 2),
+                                      (52000, [900 + 650 * abs(math.sin(k * 1.7)) + 500 * abs(math.sin(k * 0.61 + 1)) for k in range(150)], [(0.60, 0.64, 0.45), (0.56, 0.60, 0.42)])):
+        _ridge(m, distance, -3000, heights, colors, spread=68, facing=180)
+
+
 def backdrop_hills():
     """Rolling hills, treelines, snowy mountains and a far-off castle, for the courtyard and barracks."""
     m = Model("BackdropHills")
+    _hills_behind(m)
     rng = random.Random(21)
     for angle in range(-105, 106, 15):
         _mountain(m, angle + rng.uniform(-5, 5), 120000, rng.uniform(17000, 26000), rng.uniform(9000, 17000), C.MOUNTAIN, C.MOUNTAIN_SHADE, C.SNOW)

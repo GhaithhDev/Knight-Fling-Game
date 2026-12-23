@@ -1,6 +1,6 @@
 // Camera tunables: the view over the catapult, the workshop view, the third-person chase behind the
 // knight, zoom and FOV with speed, idle sway, shake and speed lines. The camera always looks down the
-// lane (+X). Project Settings > Knight Fling > Camera.
+// road. Project Settings > Knight Fling > Camera.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -98,6 +98,17 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Follow")
 	float SteerRollSpeed = 950.f;
+
+	/** The camera looks at the road this far ahead of it, in cm: higher turns into bends and slopes earlier. */
+	UPROPERTY(Config, EditAnywhere, Category = "Follow", meta = (ClampMin = "100"))
+	float RoadLookAhead = 1500.f;
+
+	/** Roll into a bend of the road, in degrees, and the turn that counts as full, in degrees per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Follow")
+	float BendRollDegrees = 5.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Follow", meta = (ClampMin = "1"))
+	float BendRollFullTurn = 45.f;
 
 	/** How quickly distance, tilt and FOV settle. */
 	UPROPERTY(Config, EditAnywhere, Category = "Follow")

@@ -118,6 +118,9 @@ private:
 	UFUNCTION()
 	void HandleBestPassed();
 
+	UFUNCTION()
+	void HandleJunctionFound(FName JunctionId);
+
 	FWidgetTweener Tweener;
 
 	/** The coin popup still taking in coins, what it adds up to, and when it closes. */

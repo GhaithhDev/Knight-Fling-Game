@@ -123,7 +123,7 @@ bool AFlingObstacle::CanBeHit() const
 
 void AFlingObstacle::PlayHitFeedback()
 {
-	const FVector HitPoint = Trigger->GetComponentLocation();
+	const FVector HitPoint = Definition.BurstOffset.IsZero() ? Trigger->GetComponentLocation() : GetActorTransform().TransformPosition(Definition.BurstOffset);
 	AFlingDebris::SpawnBurst(GetWorld(), Definition.BurstStyle, HitPoint, Definition.BurstColor);
 	if (UFlingFeelSubsystem* Feel = UFlingFeelSubsystem::Get(this))
 	{
@@ -167,10 +167,10 @@ void AFlingObstacle::StartKnockAway(const AFlingKnight& Knight)
 	}
 	// Off to one side, so he clears the lane instead of filling the camera's view.
 	const float Side = FMath::RandBool() ? 1.f : -1.f;
-	KnockVelocity = FVector(
-		FMath::Max(Knight.GetVelocity().X, 0.f) * Settings->KnockAwayForwardScale,
+	KnockVelocity = Knight.GetRoadPoint().VelocityToWorld(FVector(
+		FMath::Max(Knight.GetLaneVelocity().X, 0.f) * Settings->KnockAwayForwardScale,
 		Side * Settings->KnockAwaySideSpeed,
-		Settings->KnockAwayUpSpeed);
+		Settings->KnockAwayUpSpeed));
 }
 
 void AFlingObstacle::Tick(float DeltaSeconds)

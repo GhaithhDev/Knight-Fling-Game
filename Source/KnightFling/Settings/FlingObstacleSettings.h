@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/FlingTypes.h"
 #include "Settings/FlingSettingsBase.h"
 
 #include "FlingObstacleSettings.generated.h"
@@ -67,9 +68,18 @@ struct FObstacleImpact
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
 	bool bCountsAsBonk = false;
 
-	/** Ends the run (the demo's last obstacle). */
+	/** Ends the run (the demo's last obstacle, the treasure at the end of a side road). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
 	bool bEndsRun = false;
+
+	/** What the run then counts as: decides the bonus and what the results say. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (EditCondition = "bEndsRun"))
+	ERunEndReason EndReason = ERunEndReason::ReachedDemoEnd;
+
+	/** The knight ends up at least this far in front of it, in cm, however fast he came in, so a treasure is never
+	 *  behind him. 0 = he stays where he hit it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	float StopInFrontCm = 0.f;
 
 	/** Squash on the knight (0.3 = 30% shorter for a moment). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
@@ -132,6 +142,10 @@ struct FObstacleDefinition
 	/** Debris burst style played on hit (Project Settings > Feel). None = no burst. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback")
 	FName BurstStyle;
+
+	/** Where the burst and the feel moment come from, in cm from the obstacle's origin. Zero = the middle of the hit area. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback")
+	FVector BurstOffset = FVector::ZeroVector;
 
 	/** Multiplies the burst pieces' own colour. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback")

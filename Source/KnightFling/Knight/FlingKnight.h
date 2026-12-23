@@ -1,5 +1,6 @@
 // The knight the player flings. While aiming he crouches in the catapult's bowl; once launched he is a
-// physics ball flying down the lane, steered left and right, bouncing and sliding until he stops. He levels
+// physics ball flying down the road, steered left and right, bouncing and sliding until he stops. He follows
+// the run's route round its bends by himself (see FFlingRoute for lane positions and speeds). He levels
 // off under the flight ceiling so gates and the barracks roof never catch him. He owns his own look and
 // moment-to-moment feel: picking the pose, somersaults off bounces, squash on impacts, dust on landings,
 // the ring where he will land, and the dash and slam abilities. Dashing or slamming into something
@@ -10,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "Feel/FlingSpring.h"
 #include "GameFramework/Actor.h"
+#include "Road/FlingRoute.h"
 
 #include "FlingKnight.generated.h"
 
@@ -54,6 +56,15 @@ public:
 	bool HasStopped() const;
 	int32 GetAbilityCharges() const { return AbilityCharges; }
 
+	/** Where he is on the route: X along it, Y sideways, Z above the road, in cm. */
+	const FVector& GetLanePosition() const { return LanePosition; }
+
+	/** His speed along the road, sideways and away from its surface, in cm/s. */
+	FVector GetLaneVelocity() const { return RoadPoint.VelocityToLane(GetVelocity()); }
+
+	/** The road under him. */
+	const FFlingRoadPoint& GetRoadPoint() const { return RoadPoint; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Knight")
 	FOnKnightObstacleHit OnObstacleHit;
 
@@ -71,6 +82,9 @@ private:
 
 	void HandleGroundImpact(const FHitResult& Hit, float IntoSpeed);
 	void BounceOutOfSlam(const FHitResult& Hit);
+	const FFlingRoute& GetRoute() const;
+	/** Finds him on the route and turns his flight with the road's bend. */
+	void FollowRoad(float DeltaSeconds);
 	void ApplyExtraGravity();
 	void ApplySteering(float DeltaSeconds);
 	void LevelOffUnderCeiling(float DeltaSeconds);
@@ -84,6 +98,9 @@ private:
 	/** Dashing or slamming: breaks what it hits. */
 	bool IsPowered() const;
 	void SetVelocity(const FVector& Velocity);
+	/** Puts him back to this far before an obstacle if he is already past that point, without sideways drift. */
+	void StopInFrontOf(const AFlingObstacle& Obstacle, float DistanceCm);
+	void SetLaneVelocity(const FVector& Velocity) { SetVelocity(RoadPoint.VelocityToWorld(Velocity)); }
 	void SetCharges(int32 NewCharges);
 	void Squash(float Amount);
 	bool IsGrounded() const;
@@ -103,6 +120,8 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Knight")
 	TObjectPtr<UFlingLandingMarker> LandingMarker;
 
+	FFlingRoadPoint RoadPoint;
+	FVector LanePosition = FVector::ZeroVector;
 	bool bFlying = false;
 	bool bSlamming = false;
 	int32 AbilityCharges = 0;

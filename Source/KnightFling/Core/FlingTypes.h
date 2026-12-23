@@ -42,7 +42,9 @@ UENUM(BlueprintType)
 enum class ERunEndReason : uint8
 {
 	Stopped,
-	ReachedDemoEnd
+	ReachedDemoEnd,
+	/** The treasure where a side road stops. */
+	ReachedRoadEnd
 };
 
 /** What happened during the current run. The game state owns it; the HUD and results read it. */
@@ -71,6 +73,14 @@ struct FFlingRunStats
 
 	UPROPERTY(BlueprintReadOnly, Category = "Run")
 	FName LaunchGrade;
+
+	/** The road this run's route ends on. Each has its own best distance and treasure. None = the main road. */
+	UPROPERTY(BlueprintReadOnly, Category = "Run")
+	FName RoadId;
+
+	/** Junctions reached for the first time. */
+	UPROPERTY(BlueprintReadOnly, Category = "Run")
+	TArray<FName> FoundJunctions;
 };
 
 /** The coins a finished run paid out. The progress subsystem computes it. */

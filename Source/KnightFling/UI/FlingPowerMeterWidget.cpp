@@ -12,7 +12,7 @@
 namespace
 {
 	/** Size of the bar, in pixels at 1080p. */
-	const FVector2D BarSize(560.f, 18.f);
+	const FVector2D MeterSize(560.f, 18.f);
 
 	/** The needle: width, and how far it pokes above and below the bar, in pixels. */
 	constexpr float NeedleWidth = 7.f;
@@ -42,8 +42,8 @@ void UFlingPowerMeterWidget::BuildDefaultLayout()
 {
 	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
 	USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-	Size->SetWidthOverride(BarSize.X);
-	Size->SetHeightOverride(BarSize.Y);
+	Size->SetWidthOverride(MeterSize.X);
+	Size->SetHeightOverride(MeterSize.Y);
 	WidgetTree->RootWidget = Size;
 
 	MeterTrack = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
@@ -88,7 +88,7 @@ void UFlingPowerMeterWidget::AddSweetSpot(const FLaunchGrade& Grade)
 	UCanvasPanel* Hatching = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	Hatching->SetClipping(EWidgetClipping::ClipToBounds);
 	FlingUIStyle::Stretch(*MeterTrack, *Hatching, FAnchors(Grade.MinMeter, 0.f, Grade.MaxMeter, 1.f));
-	const float Width = (Grade.MaxMeter - Grade.MinMeter) * BarSize.X;
+	const float Width = (Grade.MaxMeter - Grade.MinMeter) * MeterSize.X;
 	FlingUIStyle::Stretch(*Hatching, *FlingUIStyle::MakeBox(*WidgetTree, GetDefault<UFlingUISettings>()->GoldOnDarkColor, InkLine), FAnchors(0.f, 0.f, 1.f, 1.f));
 	for (float X = 0.f; X < Width; X += HatchGap)
 	{

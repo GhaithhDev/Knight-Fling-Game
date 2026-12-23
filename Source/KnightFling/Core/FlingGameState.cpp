@@ -11,9 +11,10 @@ void AFlingGameState::SetPhase(EFlingPhase NewPhase)
 	OnPhaseChanged.Broadcast(NewPhase, OldPhase);
 }
 
-void AFlingGameState::ResetRun(int32 InMaxCharges)
+void AFlingGameState::ResetRun(int32 InMaxCharges, FName RoadId)
 {
 	RunStats = FFlingRunStats();
+	RunStats.RoadId = RoadId;
 	MeterValue = 0.f;
 	ZoneIndex = 0;
 	SetCombo(0, 1, 0.f);
@@ -46,6 +47,12 @@ void AFlingGameState::AddRunCoins(int32 Amount, const FVector& WorldLocation)
 	}
 	RunStats.CoinsCollected += Amount;
 	OnCoinsGained.Broadcast(Amount, WorldLocation);
+}
+
+void AFlingGameState::ReportJunctionFound(FName JunctionId)
+{
+	RunStats.FoundJunctions.Add(JunctionId);
+	OnJunctionFound.Broadcast(JunctionId);
 }
 
 void AFlingGameState::AddBonk()

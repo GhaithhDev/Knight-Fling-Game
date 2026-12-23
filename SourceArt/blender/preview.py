@@ -18,6 +18,7 @@ import castle      # noqa: E402
 import characters  # noqa: E402
 import poses       # noqa: E402
 import props       # noqa: E402
+import roads       # noqa: E402
 
 CELL = 520
 
@@ -57,7 +58,7 @@ def main():
     out, names = sys.argv[sys.argv.index("--") + 1], sys.argv[sys.argv.index("--") + 2:]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     camera = setup()
-    library = {m.name: m for m in characters.build() + props.build() + castle.build()}
+    library = {m.name: m for m in characters.build() + props.build() + castle.build() + roads.build()}
     tiles = []
     for name in names:
         if name.startswith("pose:"):

@@ -1,6 +1,7 @@
 #include "Knight/FlingKnight.h"
 
 #include "Components/SphereComponent.h"
+#include "Core/FlingUnits.h"
 #include "Engine/World.h"
 #include "Feel/FlingDebris.h"
 #include "Feel/FlingEasing.h"
@@ -8,6 +9,7 @@
 #include "Knight/FlingKnightRig.h"
 #include "Knight/FlingLandingMarker.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Road/FlingRoadSubsystem.h"
 #include "Settings/FlingKnightSettings.h"
 #include "Settings/FlingObstacleSettings.h"
 #include "Settings/FlingRigSettings.h"
@@ -80,6 +82,9 @@ void AFlingKnight::AttachToCup(USceneComponent* Cup)
 	SunkCm = 0.f;
 	PreviousVelocity = FVector::ZeroVector;
 	SquashSpring.Reset();
+	RoadPoint = FFlingRoadPoint();
+	LanePosition = FVector::ZeroVector;
+	SquashRoot->SetRelativeRotation(FRotator::ZeroRotator);
 
 	Body->SetSimulatePhysics(false);
 	if (Cup)
@@ -94,9 +99,11 @@ void AFlingKnight::Launch(const FVector& Velocity, int32 InAbilityCharges, float
 {
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
 
-	const FVector LaunchPoint = GetActorLocation();
+	LanePosition = GetRoute().FindLane(GetActorLocation());
+	LanePosition.Y = 0.f;
+	RoadPoint = GetRoute().GetPoint(LanePosition.X);
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	SetActorLocationAndRotation(FVector(LaunchPoint.X, 0.f, LaunchPoint.Z), FRotator::ZeroRotator);
+	SetActorLocationAndRotation(RoadPoint.ToWorld(0.f, LanePosition.Z), FRotator::ZeroRotator);
 
 	// Bounciness changes with upgrades, so each launch gets a fresh material with this run's values.
 	UPhysicalMaterial* Material = NewObject<UPhysicalMaterial>(this);
@@ -142,10 +149,10 @@ bool AFlingKnight::TryDash()
 	}
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
 
-	FVector Velocity = GetVelocity();
+	FVector Velocity = GetLaneVelocity();
 	Velocity.X = FMath::Max(Velocity.X, 0.f) + Settings->DashForwardSpeed;
 	Velocity.Z = FMath::Max(Velocity.Z, Settings->DashMinUpSpeed);
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
 
 	bSlamming = false;
 	DashPoseLeft = Settings->DashPoseSeconds;
@@ -167,9 +174,9 @@ bool AFlingKnight::TrySlam()
 	}
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
 
-	FVector Velocity = GetVelocity();
+	FVector Velocity = GetLaneVelocity();
 	Velocity.Z = -Settings->SlamDownSpeed;
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
 
 	bSlamming = true;
 	DashPoseLeft = 0.f;
@@ -193,7 +200,7 @@ void AFlingKnight::ReceiveObstacleHit(AFlingObstacle& Obstacle)
 	const FObstacleImpact& Impact = Obstacle.GetDefinition().Impact;
 	const bool bSmash = Impact.bSmashable && IsPowered();
 
-	FVector Velocity = GetVelocity();
+	FVector Velocity = GetLaneVelocity();
 	Velocity.X = Velocity.X * (bSmash ? FMath::Max(Impact.ForwardSpeedScale, 1.f) : Impact.ForwardSpeedScale) + Impact.ForwardSpeedAdd;
 	Velocity.X += bSmash ? Settings->SmashForwardAdd : 0.f;
 	Velocity.Z *= Impact.VerticalSpeedScale;
@@ -204,7 +211,11 @@ void AFlingKnight::ReceiveObstacleHit(AFlingObstacle& Obstacle)
 		bSlamming = false;
 		StartSomersault();
 	}
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
+	if (Impact.StopInFrontCm > 0.f)
+	{
+		StopInFrontOf(Obstacle, Impact.StopInFrontCm);
+	}
 
 	if (Impact.KnightSquash > 0.f)
 	{
@@ -218,6 +229,16 @@ void AFlingKnight::ReceiveObstacleHit(AFlingObstacle& Obstacle)
 	OnObstacleHit.Broadcast(&Obstacle, bSmash);
 }
 
+void AFlingKnight::StopInFrontOf(const AFlingObstacle& Obstacle, float DistanceCm)
+{
+	const FVector Here = GetRoute().ToLane(GetActorLocation(), LanePosition.X);
+	const FVector ObstacleLane = GetRoute().ToLane(Obstacle.GetActorLocation(), Here.X);
+	LanePosition = FVector(FMath::Min(Here.X, ObstacleLane.X - DistanceCm), Here.Y, Here.Z);
+	RoadPoint = GetRoute().GetPoint(LanePosition.X);
+	SetActorLocation(RoadPoint.ToWorld(LanePosition.Y, LanePosition.Z), false, nullptr, ETeleportType::TeleportPhysics);
+	SetLaneVelocity(FVector(0.f, 0.f, FMath::Min(GetLaneVelocity().Z, 0.f)));
+}
+
 bool AFlingKnight::HasStopped() const
 {
 	return bFlying && StoppedSeconds >= GetDefault<UFlingKnightSettings>()->StopSeconds;
@@ -229,6 +250,7 @@ void AFlingKnight::Tick(float DeltaSeconds)
 
 	if (Body->IsSimulatingPhysics())
 	{
+		FollowRoad(DeltaSeconds);
 		ApplyExtraGravity();
 		ApplySteering(DeltaSeconds);
 		LevelOffUnderCeiling(DeltaSeconds);
@@ -236,7 +258,7 @@ void AFlingKnight::Tick(float DeltaSeconds)
 		UpdateStopTimer(DeltaSeconds);
 	}
 	UpdateLook(DeltaSeconds);
-	LandingMarker->Predict(bFlying && !IsSliding(), GetActorLocation(), GetVelocity());
+	LandingMarker->Predict(bFlying && !IsSliding(), GetRoute(), LanePosition, GetLaneVelocity());
 	PreviousVelocity = GetVelocity();
 }
 
@@ -291,10 +313,10 @@ void AFlingKnight::BounceOutOfSlam(const FHitResult& Hit)
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
 	bSlamming = false;
 
-	FVector Velocity = GetVelocity();
+	FVector Velocity = GetLaneVelocity();
 	Velocity.X *= Settings->SlamBounceForwardScale;
 	Velocity.Z = Settings->SlamBounceUpSpeed;
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
 
 	StartSomersault();
 	Squash(Settings->MaxSquash);
@@ -306,6 +328,25 @@ void AFlingKnight::BounceOutOfSlam(const FHitResult& Hit)
 	}
 }
 
+const FFlingRoute& AFlingKnight::GetRoute() const
+{
+	return UFlingRoadSubsystem::Get(this)->GetRoute();
+}
+
+void AFlingKnight::FollowRoad(float DeltaSeconds)
+{
+	// Same speed along the road and across it as before, only pointing where the road now points.
+	const FVector Velocity = GetVelocity();
+	const float Along = FVector::DotProduct(Velocity, RoadPoint.Forward);
+	const float Side = FVector::DotProduct(Velocity, RoadPoint.GetRight());
+
+	LanePosition = GetRoute().ToLane(GetActorLocation(), LanePosition.X);
+	RoadPoint = GetRoute().GetPoint(LanePosition.X);
+	// Aim at the middle of the step he is about to take, or a bend would carry him a little outward every frame.
+	RoadPoint.Forward = GetRoute().GetPoint(LanePosition.X + Along * DeltaSeconds * 0.5f).Forward;
+	SetVelocity(RoadPoint.Forward * Along + RoadPoint.GetRight() * Side + FVector(0.f, 0.f, Velocity.Z));
+}
+
 void AFlingKnight::ApplyExtraGravity()
 {
 	Body->AddForce(FVector(0.f, 0.f, -GetDefault<UFlingKnightSettings>()->ExtraGravity), NAME_None, true);
@@ -314,19 +355,20 @@ void AFlingKnight::ApplyExtraGravity()
 void AFlingKnight::ApplySteering(float DeltaSeconds)
 {
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
-	FVector Velocity = GetVelocity();
-	// Ease off with the room left on that side, so the lane's edge feels like a cushion rather than a wall.
-	const float Side = FMath::Sign(Steer);
-	const float Room = FMath::Max(Settings->LaneHalfWidth - Side * GetActorLocation().Y, 0.f);
-	const float Wanted = Side * FMath::Min(FMath::Abs(Steer) * Settings->SteerSpeed, Room * Settings->EdgeSharpness);
+	FVector Velocity = GetLaneVelocity();
+	// Ease off with the room left on each side, so the lane's edge feels like a cushion rather than a wall.
+	// Past the edge the room is negative, which brings him back in.
+	const float RoomLeft = Settings->LaneHalfWidth + LanePosition.Y;
+	const float RoomRight = Settings->LaneHalfWidth - LanePosition.Y;
+	const float Wanted = FMath::Clamp(Steer * Settings->SteerSpeed, -RoomLeft * Settings->EdgeSharpness, RoomRight * Settings->EdgeSharpness);
 	Velocity.Y = FMath::FInterpTo(Velocity.Y, Wanted, DeltaSeconds, Settings->SteerSharpness);
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
 }
 
 void AFlingKnight::LevelOffUnderCeiling(float DeltaSeconds)
 {
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
-	FVector Velocity = GetVelocity();
+	FVector Velocity = GetLaneVelocity();
 	if (!bFlying || Velocity.Z <= 0.f)
 	{
 		return;
@@ -334,7 +376,7 @@ void AFlingKnight::LevelOffUnderCeiling(float DeltaSeconds)
 	// Brake the climb at the steady rate that tops out exactly at the ceiling. Gravity alone is enough
 	// for a normal arc; only launches that would overshoot get the extra, so they still leave the cup in
 	// the direction the arrow showed and then bend over into a longer, flatter flight.
-	const float Room = FMath::Max(Settings->FlightCeiling - GetActorLocation().Z, MinCeilingRoom);
+	const float Room = FMath::Max(Settings->FlightCeiling - LanePosition.Z, MinCeilingRoom);
 	const float Gravity = Settings->ExtraGravity - GetWorld()->GetGravityZ();
 	const float ExtraBrake = FMath::Square(Velocity.Z) / (2.f * Room) - Gravity;
 	if (ExtraBrake <= 0.f)
@@ -345,7 +387,7 @@ void AFlingKnight::LevelOffUnderCeiling(float DeltaSeconds)
 	const float LostEnergy = FMath::Square(Velocity.Z) - FMath::Square(SlowedZ);
 	Velocity.X = FMath::Sqrt(FMath::Square(FMath::Max(Velocity.X, 0.f)) + LostEnergy * Settings->CeilingForwardShare);
 	Velocity.Z = SlowedZ;
-	SetVelocity(Velocity);
+	SetLaneVelocity(Velocity);
 }
 
 void AFlingKnight::ClampSpeed()
@@ -365,7 +407,7 @@ void AFlingKnight::UpdateStopTimer(float DeltaSeconds)
 		return;
 	}
 	// Steering doesn't count as moving, or wiggling would keep a finished run going.
-	const FVector Velocity = GetVelocity();
+	const FVector Velocity = GetLaneVelocity();
 	const bool bSlow = FVector2D(Velocity.X, Velocity.Z).Size() < GetDefault<UFlingKnightSettings>()->StopSpeed;
 	StoppedSeconds = (bSlow && IsGrounded()) ? StoppedSeconds + DeltaSeconds : 0.f;
 }
@@ -379,7 +421,7 @@ void AFlingKnight::UpdateLook(float DeltaSeconds)
 	const FVector VelocityChange = GetVelocity() - PreviousVelocity;
 	if (VelocityChange.SizeSquared() > FMath::Square(Settings->ClothJoltSpeed))
 	{
-		Rig->AddJolt(VelocityChange);
+		Rig->AddJolt(RoadPoint.VelocityToLane(VelocityChange));
 	}
 	Rig->SetPose(ChoosePose(), Settings->PoseBlendSeconds);
 	Rig->Advance(DeltaSeconds, bFlying && !IsSliding());
@@ -394,7 +436,7 @@ void AFlingKnight::UpdateTilt(float DeltaSeconds)
 	const UFlingKnightSettings* Settings = GetDefault<UFlingKnightSettings>();
 	const bool bInAir = bFlying && !IsSliding();
 
-	const FVector Velocity = GetVelocity();
+	const FVector Velocity = GetLaneVelocity();
 	const float ArcDegrees = FMath::RadiansToDegrees(FMath::Atan2(Velocity.Z, FMath::Max(Velocity.X, 1.f)));
 	const float WantedTip = bInAir && !bSlamming ? ArcDegrees * Settings->FlightTipShare : 0.f;
 	TipDegrees = FMath::FInterpTo(TipDegrees, WantedTip, DeltaSeconds, Settings->TipSharpness);
@@ -415,8 +457,14 @@ void AFlingKnight::UpdateTilt(float DeltaSeconds)
 	// Rolling forward (+X) turns the top toward +X, which is negative pitch. A quaternion, because a
 	// full turn passes straight up and down.
 	const FQuat Tip(FVector::RightVector, FMath::DegreesToRadians(SpinDegrees - TipDegrees));
-	const float SteerShare = FMath::Clamp(Velocity.Y / Settings->SteerSpeed, -1.f, 1.f);
+	// He leans into the road's own bends the way he leans into steering.
+	const float BendShare = bInAir ? GetRoute().GetBend(LanePosition.X) * Velocity.X / FlingUnits::CmPerMeter / Settings->FullBendDegreesPerSecond : 0.f;
+	const float SteerShare = FMath::Clamp(Velocity.Y / Settings->SteerSpeed + BendShare, -1.f, 1.f);
 	const FQuat Bank = FRotator(0.f, SteerShare * Settings->BankTurnDegrees, SteerShare * Settings->BankDegrees).Quaternion();
+	if (Body->IsSimulatingPhysics())
+	{
+		SquashRoot->SetRelativeRotation(RoadPoint.GetRotation());
+	}
 	Rig->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -SunkCm), Bank * Tip);
 }
 
