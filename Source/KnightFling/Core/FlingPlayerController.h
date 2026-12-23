@@ -1,5 +1,5 @@
 // The player's side of the game: turns key presses into game-mode actions, owns the screens (HUD,
-// results, shop, pause) and shows the right one for each phase, and plays the fade between runs. Also has
+// results, shop, pause, map) and shows the right one for each phase, and plays the fade between runs. Also has
 // dev console commands: FlingResetProgress, FlingAddCoins <n>.
 #pragma once
 
@@ -13,6 +13,7 @@
 class AFlingGameMode;
 class AFlingGameState;
 class UFlingHUDWidget;
+class UFlingMapScreenWidget;
 class UFlingPauseWidget;
 class UFlingResultsWidget;
 class UFlingShopWidget;
@@ -38,7 +39,9 @@ protected:
 
 private:
 	void CreateScreens();
-	void ApplyInputMode(bool bMenuOpen);
+	/** Pauses the run while a screen lies over it, and frees the mouse while there is something to click. */
+	void ApplyScreens();
+	bool IsBetweenRuns() const;
 	void StartNextRun();
 
 	/** Fades out, runs a game mode step while covered (if still in FromPhase), and fades back in. */
@@ -52,7 +55,9 @@ private:
 	void HandleSteer(const FInputActionValue& Value);
 	void HandleMusic(const FInputActionValue& Value);
 	void HandlePause(const FInputActionValue& Value);
+	void HandleMap(const FInputActionValue& Value);
 	void SetPauseOpen(bool bOpen);
+	void SetMapOpen(bool bOpen);
 
 	UFUNCTION()
 	void HandlePhaseChanged(EFlingPhase NewPhase, EFlingPhase OldPhase);
@@ -69,6 +74,9 @@ private:
 	UFUNCTION()
 	void HandleQuit();
 
+	UFUNCTION()
+	void ToggleMap();
+
 	UPROPERTY(Transient)
 	FFlingInputActions InputActions;
 
@@ -83,6 +91,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFlingPauseWidget> PauseScreen;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFlingMapScreenWidget> MapScreen;
+
+	bool bPauseOpen = false;
+	bool bMapOpen = false;
 
 	/** True while the screen fades between runs; input waits. */
 	bool bTransitioning = false;

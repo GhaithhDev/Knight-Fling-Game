@@ -34,6 +34,10 @@ void UFlingPauseWidget::NativeOnInitialized()
 	{
 		ResumeButton->OnClicked.AddDynamic(this, &UFlingPauseWidget::HandleResumeClicked);
 	}
+	if (MapButton)
+	{
+		MapButton->OnClicked.AddDynamic(this, &UFlingPauseWidget::HandleMapClicked);
+	}
 	if (MusicButton)
 	{
 		MusicButton->OnClicked.AddDynamic(this, &UFlingPauseWidget::HandleMusicClicked);
@@ -76,6 +80,7 @@ void UFlingPauseWidget::BuildDefaultLayout()
 
 	UTextBlock* Label = nullptr;
 	ResumeButton = AddButton(*Column, S->ResumeLabel);
+	MapButton = AddButton(*Column, S->MapLabel);
 	MusicButton = AddButton(*Column, FText::GetEmpty(), &Label);
 	MusicText = Label;
 	SoundButton = AddButton(*Column, FText::GetEmpty(), &Label);

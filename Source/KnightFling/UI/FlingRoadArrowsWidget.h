@@ -38,7 +38,6 @@ private:
 	void PaintArrow(FFlingInkPaint& Paint, const FFlingRoadArrow& Arrow, const FVector2f& Foot, const FVector2f& Tip) const;
 	void PaintSeal(FFlingInkPaint& Paint, const FVector2f& Center) const;
 	void PaintPadlock(FFlingInkPaint& Paint, const FVector2f& Center) const;
-	void PaintHelmet(FFlingInkPaint& Paint, const FVector2f& Center) const;
 
 	TArray<FFlingRoadArrow> Arrows;
 };

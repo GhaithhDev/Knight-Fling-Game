@@ -11,8 +11,9 @@ Creates or replaces, under /Game/Art:
   Materials/M_Sky        gradient sky with flat painted clouds
   Materials/PP_Ink       turns lighting into flat tones, then draws haze, ink outlines and paper grain
   Meshes/SM_<Name>       one mesh per model, material slots matched by name
+  Pictures/UI_<Name>     the parchment and the icons on the maps, painted by map_art.py
 
-Pass "materials" or "meshes" as a script argument to rebuild only that half.
+Pass "materials", "meshes" or "pictures" as a script argument to rebuild only that part.
 """
 import glob
 import os
@@ -299,6 +300,19 @@ def import_textures():
         unreal.log(f"ART texture {sheet.get_name()}")
 
 
+def import_pictures():
+    for path in glob.glob(f"{EXPORT}/UI_*.png"):
+        picture = import_file(path, f"{ROOT}/Pictures")
+        wide, high = picture.blueprint_get_size_x(), picture.blueprint_get_size_y()
+        # Shown far smaller than painted, so they need smaller copies; only square sheets can have them.
+        copies = unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE if wide == high else unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS
+        for key, value in {"srgb": True, "compression_settings": unreal.TextureCompressionSettings.TC_EDITOR_ICON,
+                           "lod_group": unreal.TextureGroup.TEXTUREGROUP_UI, "mip_gen_settings": copies, "never_stream": True}.items():
+            picture.set_editor_property(key, value)
+        assets.save_loaded_asset(picture)
+        unreal.log(f"ART picture {picture.get_name()} {wide} x {high}")
+
+
 def mesh_options():
     options = unreal.FbxImportUI()
     for key, value in {"import_mesh": True, "import_materials": False, "import_textures": False, "import_as_skeletal": False,
@@ -337,7 +351,9 @@ def main():
         build_glow()
         build_sky(collection)
         build_ink(collection)
-    names = [w for w in wanted if w not in ("materials", "meshes")]
+    if not wanted or "pictures" in wanted:
+        import_pictures()
+    names = [w for w in wanted if w not in ("materials", "meshes", "pictures")]
     if not wanted or "meshes" in wanted or names:
         import_meshes(names)
 

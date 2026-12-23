@@ -1,6 +1,7 @@
 #include "Settings/FlingVisualSettings.h"
 
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Settings/FlingColor.h"
@@ -43,6 +44,12 @@ UFlingVisualSettings::UFlingVisualSettings()
 		TEXT("#86A9D3"), TEXT("#DCE4EE"), TEXT("#F4F1EA"), TEXT("#C3CDDD"), TEXT("BackdropHills")));
 	Moods.Add(TEXT("DragonRoad"), MakeMood(FLinearColor(1.f, 0.86f, 0.88f), TEXT("#8A6A80"),
 		TEXT("#6D5A7C"), TEXT("#D08E86"), TEXT("#B493A6"), TEXT("#7E6A86"), TEXT("BackdropCrags")));
+}
+
+TSoftObjectPtr<UTexture2D> UFlingVisualSettings::GetPicturePath(FName PictureName) const
+{
+	const FString Name = FString::Printf(TEXT("UI_%s"), *PictureName.ToString());
+	return TSoftObjectPtr<UTexture2D>(FSoftObjectPath(FString::Printf(TEXT("%s/%s.%s"), *PictureFolder, *Name, *Name)));
 }
 
 TSoftObjectPtr<UStaticMesh> UFlingVisualSettings::GetMeshPath(FName ModelName) const

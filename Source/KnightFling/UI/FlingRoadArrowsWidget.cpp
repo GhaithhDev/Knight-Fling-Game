@@ -1,5 +1,7 @@
 #include "UI/FlingRoadArrowsWidget.h"
 
+#include "Art/FlingArtSubsystem.h"
+#include "Engine/World.h"
 #include "Settings/FlingUISettings.h"
 #include "UI/FlingInkPaint.h"
 
@@ -30,6 +32,9 @@ namespace
 	constexpr float DashWidth = 6.f;
 
 	constexpr float InkWidth = 4.f;
+
+	/** The knight's helmet at the feet of the arrows. */
+	constexpr float HelmetHeight = 86.f;
 
 	TArray<FVector2f> Offset(const FVector2f& Center, std::initializer_list<FVector2f> Points)
 	{
@@ -72,7 +77,7 @@ int32 UFlingRoadArrowsWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 			}
 		}
 	}
-	PaintHelmet(Paint, Helmet);
+	Paint.Picture(GetWorld()->GetSubsystem<UFlingArtSubsystem>()->GetPicture(TEXT("Helmet")), FVector2f(Helmet.X, Size.Y), HelmetHeight);
 	return Paint.GetLayer();
 }
 
@@ -125,15 +130,4 @@ void UFlingRoadArrowsWidget::PaintPadlock(FFlingInkPaint& Paint, const FVector2f
 	Paint.Shape(Offset(Center, { FVector2f(-26.f, -4.f), FVector2f(26.f, -4.f), FVector2f(26.f, 32.f), FVector2f(-26.f, 32.f) }), S->DisabledButtonColor, S->MutedTextColor, InkWidth);
 	Paint.Shape(FFlingInkPaint::Circle(Center + FVector2f(0.f, 11.f), 5.f), S->MutedTextColor, S->MutedTextColor, 1.f);
 	Paint.Line(Offset(Center, { FVector2f(0.f, 11.f), FVector2f(0.f, 23.f) }), S->MutedTextColor, 5.f);
-}
-
-void UFlingRoadArrowsWidget::PaintHelmet(FFlingInkPaint& Paint, const FVector2f& Center) const
-{
-	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
-	const TArray<FVector2f> Plume = FFlingInkPaint::Curve(Center + FVector2f(0.f, -30.f), FVector2f(-30.f, -40.f), Center + FVector2f(-58.f, -20.f), FVector2f(-20.f, 40.f), 10);
-	Paint.Band(Plume, 14.f, S->AccentColor, S->InkColor, InkWidth * 0.75f);
-	Paint.Shape(Offset(Center, { FVector2f(0.f, -34.f), FVector2f(20.f, -22.f), FVector2f(27.f, 2.f), FVector2f(24.f, 24.f), FVector2f(0.f, 34.f), FVector2f(-24.f, 24.f),
-		FVector2f(-27.f, 2.f), FVector2f(-20.f, -22.f) }), S->SteelColor, S->InkColor, InkWidth);
-	Paint.Line(Offset(Center, { FVector2f(-19.f, 0.f), FVector2f(19.f, 0.f) }), S->InkColor, 8.f);
-	Paint.Line(Offset(Center, { FVector2f(0.f, 6.f), FVector2f(0.f, 30.f) }), S->InkColor, 2.5f);
 }

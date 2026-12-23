@@ -1,5 +1,5 @@
-// Draws the UI's hand-inked shapes straight onto the screen: flat fills with an ink line round them. For
-// pictures that boxes and text can't make (the road arrows, the seal, the padlock, the helmet). Used from a
+// Draws the UI's hand-inked shapes straight onto the screen: flat fills with an ink line round them, painted
+// pictures and paper name plates. For what boxes and text can't make (the road arrows and the maps). Used from a
 // widget's NativePaint; positions are in the widget's own pixels.
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "Rendering/RenderingCommon.h"
 
 class FSlateWindowElementList;
+struct FSlateBrush;
 
 class FFlingInkPaint
 {
@@ -22,6 +23,15 @@ public:
 	void Band(const TArray<FVector2f>& Middle, float Width, const FLinearColor& Fill, const FLinearColor& Ink, float InkWidth);
 
 	void Line(const TArray<FVector2f>& Points, const FLinearColor& Color, float Width);
+
+	/** A broken line: strokes DashLength long with gaps of GapLength, in pixels along the points. */
+	void Dashes(const TArray<FVector2f>& Points, const FLinearColor& Color, float Width, float DashLength, float GapLength);
+
+	/** A painted picture standing on Foot (its bottom middle), Height pixels tall. */
+	void Picture(const FSlateBrush& Brush, const FVector2f& Foot, float Height, const FLinearColor& Tint = FLinearColor::White);
+
+	/** A name on a small inked piece of paper, centred on Center. */
+	void Label(const FText& Text, const FVector2f& Center, int32 FontSize);
 
 	/** Points round a circle, for Shape. Waves gives it that many bumps round its rim, WaveDepth pixels deep. */
 	static TArray<FVector2f> Circle(const FVector2f& Center, float Radius, int32 Waves = 0, float WaveDepth = 0.f);

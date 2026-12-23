@@ -1,5 +1,7 @@
 #include "Core/FlingGameState.h"
 
+#include "Core/FlingUnits.h"
+
 void AFlingGameState::SetPhase(EFlingPhase NewPhase)
 {
 	if (NewPhase == Phase)
@@ -15,6 +17,7 @@ void AFlingGameState::ResetRun(int32 InMaxCharges, FName RoadId)
 {
 	RunStats = FFlingRunStats();
 	RunStats.RoadId = RoadId;
+	LanePosition = FVector::ZeroVector;
 	MeterValue = 0.f;
 	ZoneIndex = 0;
 	SetCombo(0, 1, 0.f);
@@ -23,10 +26,11 @@ void AFlingGameState::ResetRun(int32 InMaxCharges, FName RoadId)
 	OnChargesChanged.Broadcast(Charges, MaxCharges);
 }
 
-void AFlingGameState::SetFlightProgress(float DistanceMeters, float HeightMeters)
+void AFlingGameState::SetFlightProgress(const FVector& NewLanePosition)
 {
-	RunStats.DistanceMeters = FMath::Max(RunStats.DistanceMeters, DistanceMeters);
-	RunStats.MaxHeightMeters = FMath::Max(RunStats.MaxHeightMeters, HeightMeters);
+	LanePosition = NewLanePosition;
+	RunStats.DistanceMeters = FMath::Max<float>(RunStats.DistanceMeters, LanePosition.X / FlingUnits::CmPerMeter);
+	RunStats.MaxHeightMeters = FMath::Max<float>(RunStats.MaxHeightMeters, LanePosition.Z / FlingUnits::CmPerMeter);
 }
 
 void AFlingGameState::EnterZone(int32 NewZoneIndex)

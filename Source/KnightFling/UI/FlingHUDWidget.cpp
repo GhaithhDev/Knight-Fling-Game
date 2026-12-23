@@ -1,22 +1,27 @@
 #include "UI/FlingHUDWidget.h"
 
+#include "Art/FlingArtSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/FlingGameState.h"
 #include "Progress/FlingProgressSubsystem.h"
 #include "Settings/FlingKnightSettings.h"
 #include "Settings/FlingLaunchSettings.h"
+#include "Settings/FlingMapSettings.h"
 #include "Settings/FlingTrackSettings.h"
 #include "Settings/FlingUISettings.h"
 #include "UI/FlingAbilityWidget.h"
 #include "UI/FlingComboWidget.h"
+#include "UI/FlingMinimapWidget.h"
 #include "UI/FlingPowerMeterWidget.h"
 #include "UI/FlingUIStyle.h"
 
@@ -24,6 +29,22 @@ namespace
 {
 	/** Gap kept between the HUD and the screen edges, in pixels at 1080p. */
 	constexpr float EdgeMargin = 40.f;
+
+	/** The plaques keep one width, so they don't jitter as the numbers change. In pixels at 1080p. */
+	constexpr float GoldPlaqueWidth = 200.f;
+	constexpr float DistancePlaqueWidth = 220.f;
+	constexpr float CoinSize = 44.f;
+
+	/** A small inked piece of paper with Content on it. */
+	USizeBox* MakePlaque(UWidgetTree& Tree, UWidget& Content, float Width)
+	{
+		UBorder* Paper = FlingUIStyle::MakePanel(Tree, GetDefault<UFlingUISettings>()->PaperColor, FMargin(16.f, 4.f));
+		Paper->SetContent(&Content);
+		USizeBox* Plaque = Tree.ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		Plaque->SetWidthOverride(Width);
+		Plaque->AddChild(Paper);
+		return Plaque;
+	}
 
 	FText MetersText(int32 Meters)
 	{
@@ -53,21 +74,42 @@ void UFlingHUDWidget::BuildDefaultLayout()
 	FlingUIStyle::Stretch(*Root, *RunCanvas, FAnchors(0.f, 0.f, 1.f, 1.f));
 	RunInfo = RunCanvas;
 
-	DistanceText = FlingUIStyle::MakeText(Tree, EFlingText::SceneHeading, MetersText(0), S->HugeFontSize, S->InkColor);
-	BestText = FlingUIStyle::MakeText(Tree, EFlingText::SceneBody, FText::GetEmpty(), S->SmallFontSize, S->MutedTextColor);
+	DistanceText = FlingUIStyle::MakeText(Tree, EFlingText::Heading, MetersText(0), S->LargeFontSize, S->InkColor);
+	BestText = FlingUIStyle::MakeText(Tree, EFlingText::Body, FText::GetEmpty(), S->SmallFontSize, S->MutedTextColor);
 	UVerticalBox* DistanceColumn = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	DistanceColumn->AddChildToVerticalBox(DistanceText);
 	DistanceColumn->AddChildToVerticalBox(BestText);
-	FlingUIStyle::Place(*RunCanvas, *DistanceColumn, FVector2D(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, EdgeMargin * 0.5f));
+	USizeBox* DistancePlaque = MakePlaque(Tree, *DistanceColumn, DistancePlaqueWidth);
+	FlingUIStyle::Place(*RunCanvas, *DistancePlaque, FVector2D(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, EdgeMargin * 0.7f));
 
 	UHorizontalBox* GoldRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	UTextBlock* GoldName = FlingUIStyle::MakeText(Tree, EFlingText::SceneBody, S->GoldLabel, S->MediumFontSize, S->InkColor);
-	CoinText = FlingUIStyle::MakeText(Tree, EFlingText::SceneBody, FText::AsNumber(0), S->LargeFontSize, S->InkColor);
-	GoldRow->AddChildToHorizontalBox(GoldName)->SetVerticalAlignment(VAlign_Center);
+	UImage* Coin = Tree.ConstructWidget<UImage>(UImage::StaticClass());
+	if (UFlingArtSubsystem* Art = GetWorld()->GetSubsystem<UFlingArtSubsystem>())
+	{
+		FSlateBrush CoinPicture = Art->GetPicture(TEXT("Coin"));
+		CoinPicture.ImageSize = FVector2f(CoinSize, CoinSize);
+		Coin->SetBrush(CoinPicture);
+	}
+	CoinText = FlingUIStyle::MakeText(Tree, EFlingText::Body, FText::AsNumber(0), S->LargeFontSize, S->InkColor);
+	GoldRow->AddChildToHorizontalBox(Coin)->SetVerticalAlignment(VAlign_Center);
 	UHorizontalBoxSlot* CoinSlot = GoldRow->AddChildToHorizontalBox(CoinText);
 	CoinSlot->SetVerticalAlignment(VAlign_Center);
-	CoinSlot->SetPadding(FMargin(18.f, 0.f, 0.f, 0.f));
-	FlingUIStyle::Place(*RunCanvas, *GoldRow, FVector2D(0.f, 0.f), FVector2D(0.f, 0.f), FVector2D(EdgeMargin, EdgeMargin * 0.7f));
+	CoinSlot->SetHorizontalAlignment(HAlign_Center);
+	CoinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	USizeBox* GoldPlaque = MakePlaque(Tree, *GoldRow, GoldPlaqueWidth);
+	FlingUIStyle::Place(*RunCanvas, *GoldPlaque, FVector2D(0.f, 0.f), FVector2D(0.f, 0.f), FVector2D(EdgeMargin, EdgeMargin * 0.7f));
+
+	const float DialSize = GetDefault<UFlingMapSettings>()->MinimapSize;
+	Minimap = Tree.ConstructWidget<UFlingMinimapWidget>(UFlingMinimapWidget::StaticClass());
+	Minimap->SetVisibility(ESlateVisibility::HitTestInvisible);
+	USizeBox* Dial = Tree.ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	Dial->SetWidthOverride(DialSize);
+	Dial->SetHeightOverride(DialSize);
+	Dial->AddChild(Minimap);
+	UVerticalBox* DialColumn = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	DialColumn->AddChildToVerticalBox(Dial);
+	DialColumn->AddChildToVerticalBox(FlingUIStyle::MakeText(Tree, EFlingText::SceneBody, S->MapHint, S->SmallFontSize, S->InkColor));
+	FlingUIStyle::Place(*RunCanvas, *DialColumn, FVector2D(1.f, 0.f), FVector2D(1.f, 0.f), FVector2D(-EdgeMargin * 0.7f, EdgeMargin * 0.6f));
 
 	DashAbility = Tree.ConstructWidget<UFlingAbilityWidget>(UFlingAbilityWidget::StaticClass());
 	DashAbility->SetLabel(S->DashLabel);
@@ -202,6 +244,7 @@ void UFlingHUDWidget::HandlePhaseChanged(EFlingPhase NewPhase, EFlingPhase OldPh
 			const UFlingProgressSubsystem* Progress = UFlingProgressSubsystem::Get(this);
 			const int32 Best = Progress ? FMath::FloorToInt(Progress->GetBestDistance(GetFlingState()->GetRunStats().RoadId)) : 0;
 			BestText->SetText(Best > 0 ? FText::Format(NSLOCTEXT("Fling", "Best", "Best {0}"), MetersText(Best)) : FText::GetEmpty());
+			BestText->SetVisibility(Best > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 		ShowPrompt(S->AimPrompt);
 		ShowAbilities(false);

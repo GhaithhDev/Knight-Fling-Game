@@ -15,6 +15,7 @@
 #include "Progress/FlingProgressSubsystem.h"
 #include "Settings/FlingUISettings.h"
 #include "UI/FlingHUDWidget.h"
+#include "UI/FlingMapScreenWidget.h"
 #include "UI/FlingPauseWidget.h"
 #include "UI/FlingResultsWidget.h"
 #include "UI/FlingShopWidget.h"
@@ -25,6 +26,7 @@ namespace
 	constexpr int32 MenuZOrder = 10;
 	constexpr int32 HUDZOrder = 20;
 	constexpr int32 PauseZOrder = 30;
+	constexpr int32 MapZOrder = 40;
 
 	template <typename T>
 	T* CreateScreen(APlayerController& Owner, const TSoftClassPtr<T>& ClassPath, int32 ZOrder)
@@ -85,6 +87,7 @@ void AFlingPlayerController::SetupInputComponent()
 	Input->BindAction(InputActions.Steer, ETriggerEvent::Completed, this, &AFlingPlayerController::HandleSteer);
 	Input->BindAction(InputActions.Music, ETriggerEvent::Started, this, &AFlingPlayerController::HandleMusic);
 	Input->BindAction(InputActions.Pause, ETriggerEvent::Started, this, &AFlingPlayerController::HandlePause);
+	Input->BindAction(InputActions.Map, ETriggerEvent::Started, this, &AFlingPlayerController::HandleMap);
 }
 
 void AFlingPlayerController::CreateScreens()
@@ -94,6 +97,7 @@ void AFlingPlayerController::CreateScreens()
 	Shop = CreateScreen<UFlingShopWidget>(*this, Settings->ShopWidgetClass, MenuZOrder);
 	HUD = CreateScreen<UFlingHUDWidget>(*this, Settings->HUDWidgetClass, HUDZOrder);
 	PauseScreen = CreateScreen<UFlingPauseWidget>(*this, Settings->PauseWidgetClass, PauseZOrder);
+	MapScreen = CreateScreen<UFlingMapScreenWidget>(*this, Settings->MapScreenWidgetClass, MapZOrder);
 
 	if (Results)
 	{
@@ -107,6 +111,14 @@ void AFlingPlayerController::CreateScreens()
 	{
 		PauseScreen->OnResume.AddDynamic(this, &AFlingPlayerController::HandleResume);
 		PauseScreen->OnQuit.AddDynamic(this, &AFlingPlayerController::HandleQuit);
+	}
+	for (UFlingMenuWidget* Menu : { static_cast<UFlingMenuWidget*>(Results), static_cast<UFlingMenuWidget*>(Shop),
+		static_cast<UFlingMenuWidget*>(PauseScreen), static_cast<UFlingMenuWidget*>(MapScreen) })
+	{
+		if (Menu)
+		{
+			Menu->OnMap.AddDynamic(this, &AFlingPlayerController::ToggleMap);
+		}
 	}
 }
 
@@ -135,11 +147,21 @@ void AFlingPlayerController::HandlePhaseChanged(EFlingPhase NewPhase, EFlingPhas
 			Shop->Close();
 		}
 	}
-	ApplyInputMode(NewPhase == EFlingPhase::Results || NewPhase == EFlingPhase::Shop);
+	ApplyScreens();
 }
 
-void AFlingPlayerController::ApplyInputMode(bool bMenuOpen)
+bool AFlingPlayerController::IsBetweenRuns() const
 {
+	const AFlingGameState* State = GetFlingState();
+	return State && (State->GetPhase() == EFlingPhase::Results || State->GetPhase() == EFlingPhase::Shop);
+}
+
+void AFlingPlayerController::ApplyScreens()
+{
+	// Between runs nothing moves, so the map can lie over the workshop without stopping the music.
+	SetPause(bPauseOpen || (bMapOpen && !IsBetweenRuns()));
+
+	const bool bMenuOpen = bPauseOpen || bMapOpen || IsBetweenRuns();
 	SetShowMouseCursor(bMenuOpen);
 	if (bMenuOpen)
 	{
@@ -156,7 +178,7 @@ void AFlingPlayerController::ApplyInputMode(bool bMenuOpen)
 void AFlingPlayerController::HandlePrimary(const FInputActionValue& Value)
 {
 	const AFlingGameState* State = GetFlingState();
-	if (bTransitioning || !State)
+	if (bTransitioning || bMapOpen || !State)
 	{
 		return;
 	}
@@ -214,10 +236,28 @@ void AFlingPlayerController::HandleMusic(const FInputActionValue& Value)
 
 void AFlingPlayerController::HandlePause(const FInputActionValue& Value)
 {
+	// The key that backs out of a screen closes the map first.
+	if (bMapOpen)
+	{
+		SetMapOpen(false);
+	}
 	// Not during the fade: it would freeze half way with the screen covered.
+	else if (!bTransitioning)
+	{
+		SetPauseOpen(!bPauseOpen);
+	}
+}
+
+void AFlingPlayerController::HandleMap(const FInputActionValue& Value)
+{
+	ToggleMap();
+}
+
+void AFlingPlayerController::ToggleMap()
+{
 	if (!bTransitioning)
 	{
-		SetPauseOpen(!IsPaused());
+		SetMapOpen(!bMapOpen);
 	}
 }
 
@@ -233,13 +273,12 @@ void AFlingPlayerController::HandleQuit()
 
 void AFlingPlayerController::SetPauseOpen(bool bOpen)
 {
-	const AFlingGameState* State = GetFlingState();
-	if (!PauseScreen || !State || !SetPause(bOpen))
+	if (!PauseScreen || bPauseOpen == bOpen)
 	{
 		return;
 	}
-	const EFlingPhase Phase = State->GetPhase();
-	ApplyInputMode(bOpen || Phase == EFlingPhase::Results || Phase == EFlingPhase::Shop);
+	bPauseOpen = bOpen;
+	ApplyScreens();
 	if (bOpen)
 	{
 		PauseScreen->Open();
@@ -247,6 +286,28 @@ void AFlingPlayerController::SetPauseOpen(bool bOpen)
 	else
 	{
 		PauseScreen->Close();
+	}
+}
+
+void AFlingPlayerController::SetMapOpen(bool bOpen)
+{
+	if (!MapScreen || bMapOpen == bOpen)
+	{
+		return;
+	}
+	bMapOpen = bOpen;
+	ApplyScreens();
+	if (UFlingFeelSubsystem* Feel = UFlingFeelSubsystem::Get(this))
+	{
+		Feel->Play(GetDefault<UFlingUISettings>()->MapFeelPreset, FVector::ZeroVector);
+	}
+	if (bOpen)
+	{
+		MapScreen->Open();
+	}
+	else
+	{
+		MapScreen->Close();
 	}
 }
 

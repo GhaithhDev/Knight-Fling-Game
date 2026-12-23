@@ -17,9 +17,12 @@ class KNIGHTFLING_API UFlingRoadSubsystem : public UWorldSubsystem
 public:
 	static UFlingRoadSubsystem* Get(const UObject* WorldContext);
 
-	/** Lays the run's route from the catapult. Picks says which side road to take at a junction, by their Ids;
-	 *  a junction without one, or with None, stays on its road. Turns every sign to match. */
+	/** Lays the run's route and turns every sign to match. */
 	void BuildRoute(const TMap<FName, FName>& Picks);
+
+	/** The route from the catapult that Picks lead along. Picks says which side road to take at a junction, by
+	 *  their Ids; a junction without one, or with None, stays on its road. */
+	FFlingRoute LayRoute(const TMap<FName, FName>& Picks) const;
 
 	const FFlingRoute& GetRoute() const { return Route; }
 
@@ -43,6 +46,9 @@ public:
 
 private:
 	AFlingRoad* FindMainRoad() const;
+
+	/** The side road picked at a junction, or null to stay on its road. */
+	const AFlingRoad* FindPickedRoad(const AFlingJunction& Junction, const TMap<FName, FName>& Picks) const;
 
 	FFlingRoute Route;
 };

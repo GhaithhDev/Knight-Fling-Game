@@ -16,17 +16,17 @@ The game mode decides, actors and widgets present. Everything tunable is in a se
 | Folder | What it holds |
 |---|---|
 | `Core/` | `FlingGameMode` (runs the phases, finds the run's actors in the map, records the run), `FlingGameState` (everything the UI shows + events), `FlingPlayerController` (input routing, screens, fade, dev commands), `FlingInputBuilder` (Enhanced Input built from settings), `FlingCombo` (hits in a row and the gold multiplier), `FlingOptionsSubsystem` (music and sounds on or off, in their own save), `FlingTypes` |
-| `Settings/` | One `UDeveloperSettings` per system, all under **Project Settings > Knight Fling**: Launch, Knight, Rig (knight joints and poses), Obstacles, Track, Progress, Combo, Feel, Audio, Camera, UI, Controls, Visuals, Roads. Defaults in constructors, edits saved to `Config/DefaultGame.ini` |
+| `Settings/` | One `UDeveloperSettings` per system, all under **Project Settings > Knight Fling**: Launch, Knight, Rig (knight joints and poses), Obstacles, Track, Progress, Combo, Feel, Audio, Camera, UI, Controls, Visuals, Roads, Map. Defaults in constructors, edits saved to `Config/DefaultGame.ini` |
 | `Launch/` | `FlingCatapult` (aim, wind-up, arm swing, fires `OnArmReleased`), `LaunchMeter` |
 | `Knight/` | `FlingKnight`: physics ball flying along +X, steered left and right inside the lane, dash, slam, smashing, flight ceiling, ground impacts, squash. `FlingLandingMarker`: the ring on the ground where he will come down. `FlingKnightRig`: the modelled knight, one mesh per body part on a small joint tree, blending between the poses in Rig settings |
 | `Track/` | `FlingTrack` (solid ground, dust colours, best flag, puts obstacles back for a new run), `FlingObstacle` (placed in the map, everything else from its obstacle row), `FlingDistanceSign` (its number follows where it stands), `FlingEnvironment` (sun, painted sky, backdrops, post-process, blends between zone moods, also in the editor viewport), `FlingSurface` (dust colour interface) |
-| `Road/` | `FlingRoad` (a road drawn as a curve in the map, dressed with road and wall pieces), `FlingJunction` (where a side road leaves; puts up its sign and barriers), `FlingRoute` (the way this run goes: turns lane coordinates into world ones and back), `FlingRoadSubsystem` (finds the roads and builds the route from the picks), `FlingTurn` |
+| `Road/` | `FlingRoad` (a road drawn as a curve in the map, dressed with road and wall pieces), `FlingJunction` (where a side road leaves; puts up its sign and barriers), `FlingRoute` (the way this run goes: turns lane coordinates into world ones and back), `FlingRoadSubsystem` (finds the roads and builds the route from the picks), `FlingChart` (the roads as a map needs them: flat lines, how far each is known, where it ends), `FlingTurn` |
 | `Progress/` | `FlingProgressSubsystem` (coins, upgrades, stats, payouts, found junctions and road picks, save) and `FlingSaveGame` |
 | `Feel/` | `FlingFeelSubsystem` (named presets: hit-stop, slow-mo, shake, FOV kick, sound, bursts, pulses), `FlingDebris` (physics bursts), `FlingPulse` (a drawn shape that grows and goes: dust ring, sword stroke), `FlingSpring`, `FlingEasing` |
 | `Audio/` | `FlingSoundscape`: music (a tune, plus drums while flying) and the wind. One-off sounds belong to feel presets |
 | `Camera/` | `FlingCameraRig`: the only camera; third person, behind the target looking down the lane. Three shots: catapult, flight chase, workshop. `FlingSpeedLinesComponent`: streaks past the camera at speed |
-| `UI/` | `FlingHUDWidget`, `FlingAbilityWidget`, `FlingComboWidget`, `FlingPowerMeterWidget`, `FlingResultsWidget`, `FlingShopWidget`, `FlingPauseWidget`, `FlingUpgradeRowWidget`, `FlingRoadPickerWidget` (the workshop's Roads page), `FlingRoadArrowsWidget` (its drawn arrows), `FlingInkPaint` (inked shapes), `FlingUIStyle` (house look), `WidgetTweener` (pops, exits, punches) |
-| `Art/` | `FlingModelComponent` draws a model by name, `FlingArtSubsystem` finds and caches meshes and materials, `FlingModelNames` lists the names code uses, `FlingInk` the outline kinds |
+| `UI/` | `FlingHUDWidget`, `FlingAbilityWidget`, `FlingComboWidget`, `FlingPowerMeterWidget`, `FlingResultsWidget`, `FlingShopWidget`, `FlingPauseWidget`, `FlingUpgradeRowWidget`, `FlingRoadPickerWidget` (the workshop's Roads page), `FlingRoadArrowsWidget` (its drawn arrows), `FlingMenuWidget` (base of every screen with buttons; hears the map key), `FlingMapScreenWidget` (the map screen), `FlingMapWidget` (the parchment) and `FlingMapSheet` (what stands where on it), `FlingMinimapWidget`, `FlingInkPaint` (inked shapes, pictures, name plates), `FlingUIStyle` (house look), `WidgetTweener` (pops, exits, punches) |
+| `Art/` | `FlingModelComponent` draws a model by name, `FlingArtSubsystem` finds and caches meshes, materials and UI pictures, `FlingModelNames` lists the names code uses, `FlingInk` the outline kinds |
 
 World axes: +X is forward (distance), +Y is right, +Z is up. The camera is behind the action looking
 along +X, so things meant to be seen face -X. Nothing but obstacles may stand in the lane (Y within ±450)
@@ -56,6 +56,16 @@ signs and every obstacle are actors in it. It opens with the editor and looks th
 - A side road ends in an obstacle whose row has an `EndReason` (the Treasure). The main road runs to the end.
 - `SourceArt/unreal/build_roads.py` lays a road that isn't in the map yet; after that it is edited by hand.
 
+## Map and minimap
+
+- Both are drawn from the road actors in the level (`FFlingChart::Survey`), so a new side road is on them without
+  being listed anywhere: its line, its name, the chest at its end, its flag and its clouds.
+- The parchment bends the main road along Map > Main Road Line; everything else hangs off that line. Landmarks are
+  rows in Map > Landmarks, by road and metres. Clouds cover what nobody has reached.
+- The minimap is the level itself seen from above, turned with the road. Its ground colour is the zone's `MapColor`.
+- Tab opens the map anywhere; it pauses a run but not the workshop. A new screen with buttons should derive from
+  `UFlingMenuWidget`, or Tab won't reach the map from it.
+
 ## What makes a flight fun
 
 - **Steering** picks what to hit: Knight > Steering (`bSteeringEnabled` turns it off).
@@ -77,6 +87,7 @@ hand-coloured; the drawn look is made in one place, so new things get it for fre
 3. **`PP_Ink` does the style** for the whole screen: three flat tones, ink outlines, haze, paper grain.
    Tune it in Project Settings > Visuals, never per object. `EFlingInk` picks a heavier or no outline.
 
+Pictures for the UI (`UI_<Name>`, in `/Game/Art/Pictures`) are painted by `map_art.py`, mostly from the models.
 Commands and conventions are in `SourceArt/README.md`. Never edit `/Game/Art` by hand: the next import
 overwrites it.
 
@@ -86,11 +97,12 @@ overwrites it.
   `Fling Obstacle` actors with its Id in the map. Subclass `AFlingObstacle` only for behaviour a row can't describe.
 - **Model:** write a function in `SourceArt/blender/`, list it in `build_art.py`, build, import, then use
   its name (without `SM_`) in a settings row or add it to `FlingModelNames.h`.
-- **Zone:** add a row to Track > Zones (name, start distance, mood), and one to Track > Dust if its ground differs.
+- **Zone:** add a row to Track > Zones (name, start distance, mood, minimap colour), and one to Track > Dust if its ground differs.
   Lay it out in the map, by hand or with `build_map.py` (raise `END_METERS`, add its rows). A zone on a side road also names its `Road`.
 - **Side road:** in the map, a `Fling Junction` on the main road and a `Fling Road` that starts at it, with its own
   Road Id, name and turn. Give it a zone row with that Road, and a Treasure at its end. Drag the curve's points to
   shape it, keeping bends wide. `build_roads.py` can lay a first draft: add a plan like Watchtower Hill's.
+- **Landmark on the map:** a row in Map > Landmarks; for a new picture, a row in `ICONS` in `map_art.py`.
 - **Scenery:** place it in the map. Leave the flight ceiling clear over the lane.
 - **Mood:** sky, light, haze and tint of a zone are a row in Visuals > Moods; zones name theirs.
 - **Pose:** add a row to Rig > Poses and a name in `FlingPoses`.

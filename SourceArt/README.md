@@ -15,8 +15,14 @@ Close the editor first. From the project folder, in PowerShell:
 & "D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\KnightFling.uproject" -run=pythonscript -script="$PWD/SourceArt/unreal/import_art.py" -EnablePlugins="PythonScriptPlugin,EditorScriptingUtilities" -AllowCommandletRendering -unattended -nosplash
 ```
 
+Pictures for the map and the HUD are painted by a second script, from the same models, before importing:
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup -P SourceArt/blender/map_art.py
+```
+
 To redo only some models, add ` -- Crate Barrel` to the first command and put the same names after
-`import_art.py` in the second. `materials` or `meshes` there rebuilds only that half.
+`import_art.py` in the second. `materials`, `meshes` or `pictures` there rebuilds only that part.
 
 Sounds work the same way:
 
@@ -51,6 +57,7 @@ Laying side roads that aren't in the map yet (roads already there are left alone
 | `blender/props.py` | Catapult, obstacles, loose props, effects |
 | `blender/characters.py`, `poses.py` | The knight's parts, the guard, and poses for previews |
 | `blender/textures.py` | Painted pattern sheets and the sky's clouds |
+| `blender/map_art.py` | The map's parchment and cloud, and an inked icon per landmark |
 | `blender/preview.py` | Contact sheets, for looking at models without Unreal |
 | `audio/synth.py`, `audio/build_audio.py` | The building blocks of sound, and every sound and the music |
 | `unreal/import_art.py` | Imports meshes and textures, builds the materials |

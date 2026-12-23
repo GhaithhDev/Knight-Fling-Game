@@ -53,4 +53,8 @@ public:
 	/** Pause and resume. Escape stops play in the editor, so P is there too. */
 	UPROPERTY(Config, EditAnywhere, Category = "Keys")
 	TArray<FKey> PauseKeys;
+
+	/** Open and close the map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Keys")
+	TArray<FKey> MapKeys;
 };

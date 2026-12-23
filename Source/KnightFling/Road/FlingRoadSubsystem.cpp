@@ -20,40 +20,54 @@ UFlingRoadSubsystem* UFlingRoadSubsystem::Get(const UObject* WorldContext)
 
 void UFlingRoadSubsystem::BuildRoute(const TMap<FName, FName>& Picks)
 {
-	Route = FFlingRoute();
+	Route = LayRoute(Picks);
+	if (Route.GetLength() <= 0.f)
+	{
+		UE_LOG(LogFling, Warning, TEXT("This level has no main road, so the route is a straight line. Place a Fling Road at the catapult."));
+	}
 	for (TActorIterator<AFlingJunction> It(GetWorld()); It; ++It)
 	{
 		It->ShowPick(It->GetRoadTurn());
 	}
-	const AFlingRoad* Road = FindMainRoad();
-	if (!Road)
+	for (const FFlingRouteJunction& Passed : Route.GetJunctions())
 	{
-		UE_LOG(LogFling, Warning, TEXT("This level has no main road, so the route is a straight line. Place a Fling Road at the catapult."));
+		if (const AFlingRoad* Picked = FindPickedRoad(*Passed.Junction, Picks))
+		{
+			Passed.Junction->ShowPick(Picked->GetTurn());
+		}
 	}
-	float From = 0.f;
+}
+
+FFlingRoute UFlingRoadSubsystem::LayRoute(const TMap<FName, FName>& Picks) const
+{
+	FFlingRoute Laid;
+	const AFlingRoad* Road = FindMainRoad();
 	for (int32 Count = 0; Road && Count < MaxPieces; ++Count)
 	{
 		const AFlingRoad* Next = nullptr;
 		float To = Road->GetLength();
 		for (AFlingJunction* Junction : FindJunctions(*Road))
 		{
-			const float At = Junction->GetDistance();
-			Route.AddJunction(*Junction, Route.GetLength() + At - From);
-			const FName Pick = Picks.FindRef(Junction->GetJunctionId());
-			const TArray<AFlingRoad*> SideRoads = FindSideRoads(*Junction);
-			AFlingRoad* const* Picked = SideRoads.FindByPredicate([Pick](const AFlingRoad* Side) { return Side->GetRoadId() == Pick; });
-			Junction->ShowPick(Picked ? (*Picked)->GetTurn() : Junction->GetRoadTurn());
-			if (Picked)
+			Laid.AddJunction(*Junction, Laid.GetLength() + Junction->GetDistance());
+			Next = FindPickedRoad(*Junction, Picks);
+			if (Next)
 			{
-				Next = *Picked;
-				To = At;
+				To = Junction->GetDistance();
 				break;
 			}
 		}
-		Route.AddPiece(*Road, From, To);
+		Laid.AddPiece(*Road, 0.f, To);
 		Road = Next;
-		From = 0.f;
 	}
+	return Laid;
+}
+
+const AFlingRoad* UFlingRoadSubsystem::FindPickedRoad(const AFlingJunction& Junction, const TMap<FName, FName>& Picks) const
+{
+	const FName Pick = Picks.FindRef(Junction.GetJunctionId());
+	const TArray<AFlingRoad*> SideRoads = FindSideRoads(Junction);
+	AFlingRoad* const* Picked = SideRoads.FindByPredicate([Pick](const AFlingRoad* Side) { return Side->GetRoadId() == Pick; });
+	return Picked ? *Picked : nullptr;
 }
 
 FRotator UFlingRoadSubsystem::GetFacing(const FVector& Location) const

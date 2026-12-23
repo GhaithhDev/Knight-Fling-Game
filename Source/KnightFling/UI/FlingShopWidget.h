@@ -1,12 +1,13 @@
 // The workshop between runs. The catapult stays in view on the left; on the right, the player's gold, a
 // dark table with a row per upgrade, a line about the row being pointed at, and a breathing Fling! button
 // (or the primary key) to start the next run. Once a junction has been reached, a second page picks the road
-// to take (UFlingRoadPickerWidget); the workshop opens on it when the last run gave a reason to choose. Prices and purchases go through the progress subsystem; the
-// shop only shows them and forwards clicks. Reads Project Settings > Knight Fling > UI.
+// to take (UFlingRoadPickerWidget); the workshop opens on it when the last run gave a reason to choose. A Map
+// button opens the map. Prices and purchases go through the progress subsystem; the shop only shows them and
+// forwards clicks. Reads Project Settings > Knight Fling > UI.
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/FlingMenuWidget.h"
 #include "UI/WidgetTweener.h"
 
 #include "FlingShopWidget.generated.h"
@@ -20,7 +21,7 @@ class UVerticalBox;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFlingShopFling);
 
 UCLASS()
-class KNIGHTFLING_API UFlingShopWidget : public UUserWidget
+class KNIGHTFLING_API UFlingShopWidget : public UFlingMenuWidget
 {
 	GENERATED_BODY()
 
@@ -55,6 +56,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> RoadsTab;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MapButton;
 
 	/** The first page, and what the second is added to. */
 	UPROPERTY(meta = (BindWidgetOptional))

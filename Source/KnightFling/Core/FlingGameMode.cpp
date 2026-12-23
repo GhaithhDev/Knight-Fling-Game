@@ -253,7 +253,7 @@ void AFlingGameMode::UpdateFlight(float DeltaSeconds)
 	const AFlingRoad* Road = UFlingRoadSubsystem::Get(this)->GetRoute().GetRoad(Position.X, AlongRoad);
 
 	Track->CarryGround(Knight->GetRoadPoint());
-	State->SetFlightProgress(DistanceMeters, Position.Z / FlingUnits::CmPerMeter);
+	State->SetFlightProgress(Position);
 	State->EnterZone(GetDefault<UFlingTrackSettings>()->GetZoneIndexAt(Road, AlongRoad));
 	CheckJunctions(Position.X);
 	CheckBestPassed(DistanceMeters);
@@ -347,7 +347,7 @@ void AFlingGameMode::HandleObstacleHit(AFlingObstacle* Obstacle, bool bSmash)
 	if (Impact.bEndsRun)
 	{
 		// The finish line: the run counts as reaching it exactly.
-		State->SetFlightProgress(UFlingRoadSubsystem::Get(this)->GetRoute().FindLane(Location).X / FlingUnits::CmPerMeter, 0.f);
+		State->SetFlightProgress(FVector(UFlingRoadSubsystem::Get(this)->GetRoute().FindLane(Location).X, 0.f, 0.f));
 		EndRun(Impact.EndReason);
 	}
 }

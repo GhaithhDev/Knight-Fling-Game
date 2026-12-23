@@ -38,6 +38,10 @@ struct FFlingInputActions
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> Pause;
 
+	/** Open and close the map; also heard while paused. A button. */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> Map;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Context;
 };

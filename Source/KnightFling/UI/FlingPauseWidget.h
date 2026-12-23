@@ -1,10 +1,10 @@
-// The pause screen: a small sheet of paper over the darkened game with Resume, music and sound switches,
-// and Quit. The player controller opens and closes it and pauses the game with it.
+// The pause screen: a small sheet of paper over the darkened game with Resume, the map, music and sound
+// switches, and Quit. The player controller opens and closes it and pauses the game with it.
 // Reads Project Settings > Knight Fling > UI, and the options subsystem.
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/FlingMenuWidget.h"
 #include "UI/WidgetTweener.h"
 
 #include "FlingPauseWidget.generated.h"
@@ -17,7 +17,7 @@ class UWidget;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFlingPauseChoice);
 
 UCLASS()
-class KNIGHTFLING_API UFlingPauseWidget : public UUserWidget
+class KNIGHTFLING_API UFlingPauseWidget : public UFlingMenuWidget
 {
 	GENERATED_BODY()
 
@@ -40,6 +40,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> ResumeButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MapButton;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> MusicButton;

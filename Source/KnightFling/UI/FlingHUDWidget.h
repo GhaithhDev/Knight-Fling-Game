@@ -1,5 +1,6 @@
-// The in-run HUD, keeping the middle of the screen open. Top left: gold this run, punching when it
-// arrives, with "+N" popups rising from what paid it. Top centre: distance and best. Bottom corners while
+// The in-run HUD, keeping the middle of the screen open. Top left: gold this run on a paper plaque, punching
+// when it arrives, with "+N" popups rising from what paid it. Top centre: distance and best, on another.
+// Top right: the round minimap. Bottom corners while
 // flying: the dash and the slam with their charges; right of centre, the combo. Upper third: the launch grade ("PERFECT!") and zone
 // names popping in and out. Bottom centre: the control prompt, and the gauge while winding up. It also
 // owns the fade between screens. Reads the game state each frame and listens to its events. Widgets are
@@ -18,6 +19,7 @@ class AFlingGameState;
 class UCanvasPanel;
 class UFlingAbilityWidget;
 class UFlingComboWidget;
+class UFlingMinimapWidget;
 class UFlingPowerMeterWidget;
 class UImage;
 class UTextBlock;
@@ -59,6 +61,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UFlingComboWidget> Combo;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UFlingMinimapWidget> Minimap;
 
 	/** Launch grades and other big moments ("New best!"). */
 	UPROPERTY(meta = (BindWidgetOptional))

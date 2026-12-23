@@ -7,12 +7,13 @@
 
 namespace
 {
-	FTrackZone MakeZone(const TCHAR* Name, float StartMeters, FName Mood)
+	FTrackZone MakeZone(const TCHAR* Name, float StartMeters, FName Mood, const TCHAR* MapColor)
 	{
 		FTrackZone Zone;
 		Zone.DisplayName = FText::FromString(Name);
 		Zone.StartMeters = StartMeters;
 		Zone.Mood = Mood;
+		Zone.MapColor = FlingColor::Hex(MapColor);
 		return Zone;
 	}
 
@@ -52,10 +53,10 @@ UFlingTrackSettings::UFlingTrackSettings()
 	SignTextColor = FlingColor::Hex(TEXT("#392A25"));
 
 	Zones = {
-		MakeZone(TEXT("The Courtyard"), 0.f, TEXT("Courtyard")),
-		MakeZone(TEXT("The Barracks"), 250.f, TEXT("Barracks")),
-		MakeZone(TEXT("Dragon Road"), 550.f, TEXT("DragonRoad")),
-		MakeZone(TEXT("Watchtower Hill"), 0.f, TEXT("Courtyard")),
+		MakeZone(TEXT("The Courtyard"), 0.f, TEXT("Courtyard"), TEXT("#B4BD72")),
+		MakeZone(TEXT("The Barracks"), 250.f, TEXT("Barracks"), TEXT("#8E91A6")),
+		MakeZone(TEXT("Dragon Road"), 550.f, TEXT("DragonRoad"), TEXT("#8A7080")),
+		MakeZone(TEXT("Watchtower Hill"), 0.f, TEXT("Courtyard"), TEXT("#B4BD72")),
 	};
 	Zones.Last().Road = TEXT("WatchtowerHill");
 

@@ -10,6 +10,7 @@
 #include "FlingUISettings.generated.h"
 
 class UFlingHUDWidget;
+class UFlingMapScreenWidget;
 class UFlingPauseWidget;
 class UFlingResultsWidget;
 class UFlingRoadPickerWidget;
@@ -36,6 +37,9 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Classes")
 	TSoftClassPtr<UFlingPauseWidget> PauseWidgetClass;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Classes")
+	TSoftClassPtr<UFlingMapScreenWidget> MapScreenWidgetClass;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Classes")
 	TSoftClassPtr<UFlingUpgradeRowWidget> UpgradeRowWidgetClass;
@@ -105,12 +109,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
 	FLinearColor DisabledButtonColor;
 
-	/** The road picker: an open way that isn't chosen, and the knight's helmet. */
+	/** The road picker: an open way that isn't chosen. */
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
 	FLinearColor RoadArrowColor;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Look")
-	FLinearColor SteelColor;
 
 	/** How much the game behind the results is darkened with ink (0 to 1). */
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
@@ -119,6 +120,10 @@ public:
 	/** The same behind the pause screen. */
 	UPROPERTY(Config, EditAnywhere, Category = "Look")
 	float PauseShadeOpacity = 0.55f;
+
+	/** The same behind the map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Look")
+	float MapShadeOpacity = 0.8f;
 
 	/** Pause between the knight stopping and the results appearing, in seconds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Timing")
@@ -203,6 +208,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Feedback")
 	FName ButtonFeelPreset = TEXT("ButtonPress");
 
+	/** Played when the map opens and closes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Feedback")
+	FName MapFeelPreset = TEXT("ButtonPress");
+
 	/** While the results count up, when the count ends, and when the "New best!" stamp lands. */
 	UPROPERTY(Config, EditAnywhere, Category = "Feedback")
 	FName TallyFeelPreset = TEXT("TallyTick");
@@ -247,6 +256,16 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Text")
 	FText GoldLabel;
+
+	/** The button that opens the map, the key hint under the minimap, and the button that closes the map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText MapLabel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText MapHint;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Text")
+	FText MapCloseLabel;
 
 	/** Shown while the results are still counting. */
 	UPROPERTY(Config, EditAnywhere, Category = "Text")

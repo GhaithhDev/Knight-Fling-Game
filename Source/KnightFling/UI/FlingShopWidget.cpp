@@ -7,6 +7,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -70,6 +71,10 @@ void UFlingShopWidget::NativeOnInitialized()
 	{
 		FlingButton->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleFlingClicked);
 	}
+	if (MapButton)
+	{
+		MapButton->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleMapClicked);
+	}
 	if (UpgradesTab)
 	{
 		UpgradesTab->OnClicked.AddDynamic(this, &UFlingShopWidget::HandleUpgradesTab);
@@ -114,12 +119,18 @@ void UFlingShopWidget::BuildDefaultLayout()
 	Heading->AddChildToHorizontalBox(WalletText)->SetVerticalAlignment(VAlign_Center);
 
 	UHorizontalBox* TabRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Column->AddChildToVerticalBox(TabRow)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	UHorizontalBox* PageRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Column->AddChildToVerticalBox(PageRow)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	PageRow->AddChildToHorizontalBox(TabRow);
 	Tabs = TabRow;
 	UpgradesTab = FlingUIStyle::MakeButton(Tree, S->UpgradesTabLabel, S->SmallFontSize);
 	RoadsTab = FlingUIStyle::MakeButton(Tree, S->RoadsTabLabel, S->SmallFontSize);
 	TabRow->AddChildToHorizontalBox(UpgradesTab)->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
 	TabRow->AddChildToHorizontalBox(RoadsTab);
+	PageRow->AddChildToHorizontalBox(Tree.ConstructWidget<USpacer>(USpacer::StaticClass()))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	MapButton = FlingUIStyle::MakeButton(Tree, S->MapLabel, S->SmallFontSize);
+	FlingUIStyle::SetButtonColor(*MapButton, S->RoadArrowColor, TabPadding);
+	PageRow->AddChildToHorizontalBox(MapButton);
 
 	UVerticalBox* Upgrades = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Column->AddChildToVerticalBox(Upgrades);

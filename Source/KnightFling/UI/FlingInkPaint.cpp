@@ -1,12 +1,18 @@
 #include "UI/FlingInkPaint.h"
 
+#include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
+#include "Settings/FlingUISettings.h"
 #include "Styling/CoreStyle.h"
+#include "UI/FlingUIStyle.h"
 
 namespace
 {
 	constexpr int32 CirclePoints = 48;
+
+	/** Paper kept round the text of a name plate, in pixels. */
+	const FVector2f LabelPadding(14.f, 4.f);
 }
 
 FFlingInkPaint::FFlingInkPaint(const FGeometry& InGeometry, FSlateWindowElementList& InElements, int32 InLayer, float InOpacity)
@@ -34,6 +40,70 @@ void FFlingInkPaint::Fill(const TArray<FVector2f>& Points, const TArray<SlateInd
 void FFlingInkPaint::Line(const TArray<FVector2f>& Points, const FLinearColor& Color, float Width)
 {
 	FSlateDrawElement::MakeLines(Elements, ++Layer, Geometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Faded(Color), true, Width);
+}
+
+void FFlingInkPaint::Dashes(const TArray<FVector2f>& Points, const FLinearColor& Color, float Width, float DashLength, float GapLength)
+{
+	TArray<FVector2f> Stroke;
+	bool bDrawing = true;
+	float Left = DashLength;
+	for (int32 Index = 1; Index < Points.Num(); ++Index)
+	{
+		FVector2f From = Points[Index - 1];
+		float Length = FVector2f::Distance(From, Points[Index]);
+		while (Length > 0.f)
+		{
+			const float Step = FMath::Min(Left, Length);
+			const FVector2f To = From + (Points[Index] - From) * (Step / Length);
+			if (bDrawing)
+			{
+				if (Stroke.IsEmpty())
+				{
+					Stroke.Add(From);
+				}
+				Stroke.Add(To);
+			}
+			From = To;
+			Length -= Step;
+			Left -= Step;
+			if (Left <= UE_KINDA_SMALL_NUMBER)
+			{
+				if (bDrawing)
+				{
+					Line(Stroke, Color, Width);
+					Stroke.Reset();
+				}
+				bDrawing = !bDrawing;
+				Left = FMath::Max(bDrawing ? DashLength : GapLength, 1.f);
+			}
+		}
+	}
+	if (Stroke.Num() > 1)
+	{
+		Line(Stroke, Color, Width);
+	}
+}
+
+void FFlingInkPaint::Picture(const FSlateBrush& Brush, const FVector2f& Foot, float Height, const FLinearColor& Tint)
+{
+	if (Brush.DrawAs == ESlateBrushDrawType::NoDrawType || Brush.ImageSize.Y <= 0.f || Height <= 0.f)
+	{
+		return;
+	}
+	const FVector2f Size(Height * Brush.ImageSize.X / Brush.ImageSize.Y, Height);
+	const FPaintGeometry Place = Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Foot - FVector2f(Size.X * 0.5f, Size.Y)));
+	FSlateDrawElement::MakeBox(Elements, ++Layer, Place, &Brush, ESlateDrawEffect::None, Faded(Tint));
+}
+
+void FFlingInkPaint::Label(const FText& Text, const FVector2f& Center, int32 FontSize)
+{
+	const UFlingUISettings* S = GetDefault<UFlingUISettings>();
+	const FSlateFontInfo Font = FlingUIStyle::Font(EFlingText::Heading, FontSize);
+	const FVector2f TextSize(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font));
+	const FVector2f Half = TextSize * 0.5f + LabelPadding;
+	Shape({ Center - Half, Center + FVector2f(Half.X, -Half.Y), Center + Half, Center + FVector2f(-Half.X, Half.Y) }, S->PaperColor, S->InkColor, S->OutlineWidth);
+	const FPaintGeometry Place = Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(Center - TextSize * 0.5f));
+	FSlateDrawElement::MakeText(Elements, ++Layer, Place, Text, Font, ESlateDrawEffect::None, Faded(S->InkColor));
 }
 
 void FFlingInkPaint::Shape(const TArray<FVector2f>& Points, const FLinearColor& Color, const FLinearColor& Ink, float InkWidth)

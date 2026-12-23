@@ -32,6 +32,10 @@ struct FTrackZone
 	/** Sky, haze and tint: a row in Project Settings > Visuals > Moods. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
 	FName Mood;
+
+	/** The ground beside the road on the minimap. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
+	FLinearColor MapColor = FLinearColor::White;
 };
 
 /** Colour of the dust landings kick up from StartMeters to the next row. */

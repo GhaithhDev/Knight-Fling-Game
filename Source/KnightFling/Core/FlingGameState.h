@@ -36,6 +36,8 @@ public:
 	int32 GetComboCount() const { return ComboCount; }
 	/** Share of the time left to keep the combo, 1 to 0. */
 	float GetComboTimeShare() const { return ComboTimeShare; }
+	/** Where the knight is along the route, in lane space (see FFlingRoute), in cm; after a run, where he landed. */
+	const FVector& GetLanePosition() const { return LanePosition; }
 	const FFlingRunReward& GetLastReward() const { return LastReward; }
 
 	// Written by the game mode only.
@@ -43,7 +45,7 @@ public:
 	void ResetRun(int32 InMaxCharges, FName RoadId);
 	void ReportJunctionFound(FName JunctionId);
 	void SetMeterValue(float Value) { MeterValue = Value; }
-	void SetFlightProgress(float DistanceMeters, float HeightMeters);
+	void SetFlightProgress(const FVector& NewLanePosition);
 	void EnterZone(int32 NewZoneIndex);
 	void AddRunCoins(int32 Amount, const FVector& WorldLocation);
 	void AddBonk();
@@ -87,6 +89,7 @@ private:
 	EFlingPhase Phase = EFlingPhase::None;
 	FFlingRunStats RunStats;
 	FFlingRunReward LastReward;
+	FVector LanePosition = FVector::ZeroVector;
 	float MeterValue = 0.f;
 	int32 Charges = 0;
 	int32 MaxCharges = 0;

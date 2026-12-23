@@ -2,6 +2,7 @@
 
 #include "Settings/FlingColor.h"
 #include "UI/FlingHUDWidget.h"
+#include "UI/FlingMapScreenWidget.h"
 #include "UI/FlingPauseWidget.h"
 #include "UI/FlingResultsWidget.h"
 #include "UI/FlingRoadPickerWidget.h"
@@ -14,6 +15,7 @@ UFlingUISettings::UFlingUISettings()
 	ResultsWidgetClass = UFlingResultsWidget::StaticClass();
 	ShopWidgetClass = UFlingShopWidget::StaticClass();
 	PauseWidgetClass = UFlingPauseWidget::StaticClass();
+	MapScreenWidgetClass = UFlingMapScreenWidget::StaticClass();
 	UpgradeRowWidgetClass = UFlingUpgradeRowWidget::StaticClass();
 	RoadPickerWidgetClass = UFlingRoadPickerWidget::StaticClass();
 
@@ -25,7 +27,6 @@ UFlingUISettings::UFlingUISettings()
 	GoldOnDarkColor = FlingColor::Hex(TEXT("#E8B264"));
 	DisabledButtonColor = FlingColor::Hex(TEXT("#B7A48F"));
 	RoadArrowColor = FlingColor::Hex(TEXT("#8F6540"));
-	SteelColor = FlingColor::Hex(TEXT("#CFC8BD"));
 
 	AimPrompt = FText::FromString(TEXT("W / S  aim        SPACE  wind up"));
 	ChargePrompt = FText::FromString(TEXT("SPACE  release!"));
@@ -36,6 +37,9 @@ UFlingUISettings::UFlingUISettings()
 	DashLabel = FText::FromString(TEXT("SPACE   Sword Dash"));
 	SlamLabel = FText::FromString(TEXT("S   Shield Slam"));
 	GoldLabel = FText::FromString(TEXT("GOLD"));
+	MapLabel = FText::FromString(TEXT("Map"));
+	MapHint = FText::FromString(TEXT("TAB  map"));
+	MapCloseLabel = FText::FromString(TEXT("Close"));
 	SkipPrompt = FText::FromString(TEXT("SPACE  skip"));
 	ResultsTitle = FText::FromString(TEXT("Landed!"));
 	DemoEndTitle = FText::FromString(TEXT("The Dragon's Tower!"));

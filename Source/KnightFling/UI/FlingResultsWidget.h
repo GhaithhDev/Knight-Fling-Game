@@ -6,8 +6,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
 #include "Core/FlingTypes.h"
+#include "UI/FlingMenuWidget.h"
 #include "UI/WidgetTweener.h"
 
 #include "FlingResultsWidget.generated.h"
@@ -20,7 +20,7 @@ class UWidget;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFlingResultsContinue);
 
 UCLASS()
-class KNIGHTFLING_API UFlingResultsWidget : public UUserWidget
+class KNIGHTFLING_API UFlingResultsWidget : public UFlingMenuWidget
 {
 	GENERATED_BODY()
 

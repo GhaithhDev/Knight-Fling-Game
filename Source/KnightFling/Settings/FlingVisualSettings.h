@@ -11,6 +11,7 @@
 class UMaterialInterface;
 class UMaterialParameterCollection;
 class UStaticMesh;
+class UTexture2D;
 
 /** The colours of the air and sky in one zone. The environment blends between them as the knight travels. */
 USTRUCT(BlueprintType)
@@ -54,12 +55,18 @@ public:
 	/** Mesh for a model: its override, or SM_<Name> in MeshFolder. */
 	TSoftObjectPtr<UStaticMesh> GetMeshPath(FName ModelName) const;
 
+	TSoftObjectPtr<UTexture2D> GetPicturePath(FName PictureName) const;
+
 	/** The mood called Name, or a plain one. */
 	const FZoneMood& GetMood(FName Name) const;
 
 	/** Folder holding the SM_<Name> meshes made by SourceArt. */
 	UPROPERTY(Config, EditAnywhere, Category = "Art")
 	FString MeshFolder = TEXT("/Game/Art/Meshes");
+
+	/** Folder holding the UI_<Name> pictures the maps and the HUD draw, also made by SourceArt. */
+	UPROPERTY(Config, EditAnywhere, Category = "Art")
+	FString PictureFolder = TEXT("/Game/Art/Pictures");
 
 	/** Swap any model for a hand-made mesh here, by model name; no code or data has to change. */
 	UPROPERTY(Config, EditAnywhere, Category = "Art")

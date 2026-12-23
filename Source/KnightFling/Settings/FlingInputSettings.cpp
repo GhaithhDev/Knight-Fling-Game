@@ -12,4 +12,5 @@ UFlingInputSettings::UFlingInputSettings()
 	SteerAxisKeys = { EKeys::Gamepad_LeftX };
 	MusicKeys = { EKeys::M };
 	PauseKeys = { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right };
+	MapKeys = { EKeys::Tab, EKeys::Gamepad_Special_Left };
 }
